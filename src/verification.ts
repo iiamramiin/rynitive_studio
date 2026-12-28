@@ -32,7 +32,7 @@ export function validateGrade(raw: unknown, reply: string): Grade {
   if (
     data.replyHash !== digest(reply) ||
     digest(data.code) !== data.codeHash ||
-    redact(data.code) !== data.code ||
+    redact(data.code, true) !== data.code ||
     data.code.split('\n').some((line) => line.trim() && !reply.includes(line.trim()))
   )
     throw Error('Uncorrelated RTL result.')
@@ -43,9 +43,13 @@ export function validateGrade(raw: unknown, reply: string): Grade {
   const escape = c.formal.status === 'failed' && c.simulation.status === 'passed'
   if (data.testEscape !== escape) throw Error('Conflicting evidence.')
   let verdict: Grade['verdict'] = 'inconclusive'
+  // RTLgym's own order. An unfinished simulation decides nothing. After that, a
+  // confirmed failure counts even if another stage could not finish: formal cannot
+  // check a design with latches, but the latches are still a defect.
   if (states.includes('unavailable')) verdict = 'unavailable'
-  else if (states.includes('inconclusive')) verdict = 'inconclusive'
+  else if (c.simulation.status === 'inconclusive') verdict = 'inconclusive'
   else if (states.includes('failed')) verdict = 'failed'
+  else if (states.includes('inconclusive')) verdict = 'inconclusive'
   else if (states.includes('skipped')) verdict = 'skipped'
   else if (
     data.accepted &&

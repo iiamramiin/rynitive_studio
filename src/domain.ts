@@ -106,7 +106,8 @@ export function order(c: Config): string[] {
   return [...done, 'summary']
 }
 export type Mode = 'demo' | 'live' | 'pilot'
-export type Status = 'running' | 'approval' | 'paused' | 'failed' | 'completed' | 'cancelled'
+export const statuses = ['running', 'approval', 'paused', 'failed', 'completed', 'cancelled'] as const
+export type Status = (typeof statuses)[number]
 export type NodeState = 'idle' | 'running' | 'waiting' | 'completed' | 'failed'
 export type EventType =
   | 'start'
@@ -129,6 +130,8 @@ export type EventType =
   | 'submit'
   | 'grade'
   | 'preflight'
+  | 'review-note'
+  | 'decision'
 export type Entry = {
   seq: number
   time: string
@@ -164,6 +167,8 @@ export type Run = {
   binding?: string
   handoff?: number
   pauseRequested?: boolean
+  // Sequence number of a review whose verdict the owner still has to choose.
+  decision?: number
 }
 export const roleId = (step: string) => (step === 'summary' ? 'manager' : step)
 export const label = (c: Config, x: string) =>
@@ -201,6 +206,7 @@ export const actions = z.discriminatedUnion('op', [
   z.object({ op: z.literal('open'), project: id, run: id.optional() }),
   z.object({ op: z.literal('start'), project: id, mode: z.enum(['demo', 'live', 'pilot']) }),
   z.object({ op: z.enum(['approve', 'cancel', 'resume', 'report', 'pause']), run: id }),
+  z.object({ op: z.literal('decide'), run: id, verdict: z.enum(['PASS', 'REVISE']) }).strict(),
   z.object({ op: z.literal('import'), project: id }),
   z.object({ op: z.enum(['auth', 'logout', 'usage', 'load', 'cancelAuth']) }),
 ])

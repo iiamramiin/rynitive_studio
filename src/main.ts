@@ -210,6 +210,14 @@ async function handle(a: Action) {
       selected = r.id
       return
     }
+    case 'decide': {
+      const r = run(a.run)
+      checkRoot(project(r.project).folder)
+      if (r.mode === 'live' && !consent(!!r.config.verification)) return
+      workflow.decide(r, a.verdict, auth.binding)
+      selected = r.id
+      return
+    }
     case 'pause':
       workflow.pause(run(a.run))
       return
@@ -359,7 +367,10 @@ function boot() {
     if (!trusted(e)) return { error: 'Untrusted frame.' }
     const parsed = actions.safeParse(msg)
     if (!parsed.success) return { error: 'Check names, prompts, task length, model and numeric limits.' }
-    if (owner.busy && ['start', 'resume', 'checkRecovery', 'open', 'create'].includes(parsed.data.op))
+    if (
+      owner.busy &&
+      ['start', 'resume', 'decide', 'checkRecovery', 'open', 'create'].includes(parsed.data.op)
+    )
       return { error: 'End the interactive PowerShell session before changing projects or running agents.' }
     if (locked && parsed.data.op !== 'cancelAuth') return { error: 'Finish the pending account operation.' }
     const guard = ['auth', 'logout'].includes(parsed.data.op)
@@ -386,7 +397,7 @@ function boot() {
           )
         }
       }
-      if (['open', 'start', 'create', 'save', 'resume', 'checkRecovery'].includes(parsed.data.op))
+      if (['open', 'start', 'create', 'save', 'resume', 'decide', 'checkRecovery'].includes(parsed.data.op))
         workspace.clear()
       const text = await handle(parsed.data)
       return { text, snapshot: snapshot() }

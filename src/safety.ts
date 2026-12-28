@@ -1,23 +1,85 @@
 import fs from 'node:fs'
 import path from 'node:path'
-export function redact(s: string) {
-  return s
-    .replace(
-      /-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/gi,
-      '[private key removed]',
-    )
-    .replace(/\b(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-|AKIA)[\w.-]{8,}/gi, '[credential removed]')
-    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[token removed]')
-    .replace(/\bBearer\s+[^\s"',;]+/gi, 'Bearer [removed]')
-    .replace(
-      /\b((?:[\w.-]*[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|token|password|secret|authorization|cookie|code_verifier|client_secret))["']?\s*[:=]\s*[^\n]+/gi,
-      '$1=[removed]',
-    )
-    .replace(/([?&](?:code|state|id_token_hint)=)[^&\s]+/gi, '$1[removed]')
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/g, '')
+type Rule = [RegExp, string]
+const privateKey: Rule = [
+  /-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/gi,
+  '[private key removed]',
+]
+// GitHub tokens never contain a separator after the prefix. RTL names such as
+// ghr_checkpoint_q (global history register) do.
+const github = String.raw`gh[pousr]_[A-Za-z0-9]{16,}`
+const prose: Rule[] = [
+  [
+    new RegExp(String.raw`\b(?:${github}|(?:sk-|github_pat_|xox[baprs]-|AKIA)[\w.-]{8,})`, 'gi'),
+    '[credential removed]',
+  ],
+  [/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[token removed]'],
+  [/\bBearer\s+[^\s"',;]+/gi, 'Bearer [removed]'],
+  [
+    /\b((?:[\w.-]*[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|token|password|secret|authorization|cookie|code_verifier|client_secret))["']?\s*[:=]\s*[^\n]+/gi,
+    '$1=[removed]',
+  ],
+]
+// In RTL, "token = req" is a net and "sk-round_key" is a subtraction. Match only
+// text with the shape of an issued credential.
+const rtl: Rule[] = [
+  [
+    new RegExp(
+      String.raw`\b(?:${github}|github_pat_\w{40,}|xox[baprs]-\d[\w-]{10,}|AKIA[0-9A-Z]{16}\b|sk-(?=[\w-]*\d)(?=[\w-]*[A-Z])(?=[\w-]*[a-z])[\w-]{20,})`,
+      'g',
+    ),
+    '[credential removed]',
+  ],
+  [/\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g, '[token removed]'],
+]
+const url = /(?:https?:\/\/|\/)[^\s?#]*\?\S+/gi
+const query = /([?&](?:code|state|id_token_hint)=)[^&#\s]+/gi
+const apply = (s: string, rules: Rule[]) => rules.reduce((text, [find, to]) => text.replace(find, to), s)
+const hdl = /^(?:systemverilog|verilog|svh?|vh?|vhdl?)$/i
+const unit = /^[ \t]*(?:macro)?(module|package|interface)\s+[A-Za-z_]\w*\s*[#(;][\s\S]*?\bend\1\b/gm
+
+// Find RTL in mixed text: fenced blocks labeled as an HDL, plus bare
+// module ... endmodule text. A labeled fence can only open a block, so it starts a
+// new one even when an earlier reply in the same prompt never closed its own.
+function rtlSpans(s: string) {
+  const spans: Array<[number, number]> = []
+  let open: { mark: string; rtl: boolean; from: number } | undefined
+  for (const m of s.matchAll(/^[ \t]*(`{3,}|~{3,})([^\n]*)$/gm)) {
+    const [line, mark, rest] = m
+    const label = rest.trim().split(/\s+/)[0]
+    if (open && (mark[0] !== open.mark[0] || mark.length < open.mark.length)) continue
+    if (open?.rtl) spans.push([open.from, m.index])
+    open = open && !label ? undefined : { mark, rtl: hdl.test(label), from: m.index + line.length }
+  }
+  if (open?.rtl) spans.push([open.from, s.length])
+  for (const m of s.matchAll(unit)) spans.push([m.index, m.index + m[0].length])
+  return spans.sort((a, b) => a[0] - b[0])
 }
+// Set whole when the text is known to be RTL, such as an extracted candidate.
+export function redact(s: string, whole = false) {
+  s = s.replace(...privateKey)
+  let out = '',
+    at = 0
+  for (const [from, to] of whole ? [[0, s.length]] : rtlSpans(s)) {
+    if (to <= at) continue
+    if (from > at) out += filterProse(s.slice(at, from))
+    out += apply(s.slice(Math.max(from, at), to), rtl)
+    at = to
+  }
+  return (out + filterProse(s.slice(at))).replace(
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/g,
+    '',
+  )
+}
+const filterProse = (s: string) => apply(s, prose).replace(url, (link) => link.replace(query, '$1[removed]'))
+// True when a credential was cut out of RTL, which leaves the code incomplete.
+export const cutRtl = (s: string) =>
+  rtlSpans(s).some(([from, to]) => /\[(?:private key|credential|token) removed\]/.test(s.slice(from, to)))
 export function clean<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value, (_, v) => (typeof v === 'string' ? redact(v) : v)))
+  // Grade evidence stores the extracted candidate under this key.
+  return JSON.parse(
+    JSON.stringify(value, (key, v) => (typeof v === 'string' ? redact(v, key === 'code') : v)),
+  )
 }
 export function atomic(file: string, data: string | Buffer) {
   const tmp = file + '.tmp'
@@ -57,7 +119,12 @@ export function source(folder: string, file: string) {
       throw Error('Use one plain source file up to 12 KB without hard links.')
     const input = fs.readFileSync(fd, 'utf8')
     if (input.includes('\0')) throw Error('Expected UTF-8 text.')
-    return redact('\n\nSource excerpt — ' + path.basename(file) + '\n' + input)
+    // The fence keeps the language with the text wherever the task is copied.
+    const ticks = '`'.repeat(Math.max(3, ...[...input.matchAll(/`+/g)].map((m) => m[0].length + 1)))
+    const label = path.extname(file).slice(1).toLowerCase()
+    return redact(
+      '\n\nSource excerpt — ' + path.basename(file) + '\n' + ticks + label + '\n' + input + '\n' + ticks,
+    )
   } finally {
     fs.closeSync(fd)
   }

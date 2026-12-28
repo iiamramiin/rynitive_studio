@@ -26,6 +26,7 @@ import {
   MessageSquareText,
   ExternalLink,
   Radio,
+  RotateCcw,
   Files,
 } from 'lucide-react'
 import {
@@ -162,6 +163,8 @@ function App() {
         'paused',
         'resumed',
         'cancelled',
+        'review-note',
+        'decision',
       ].includes(e.type),
   )
   const route = (e: Entry) => (
@@ -424,24 +427,45 @@ function App() {
       )}
       {r && (r.status === 'approval' || r.status === 'paused') && (
         <div className="banner">
-          {r.status === 'approval' ? 'Awaiting approval for ' + label(config, recent!.agent) : recent?.text}
-          <button onClick={() => pick(recent!.seq)}>Inspect</button>
+          {r.decision
+            ? 'Review #' + r.decision + ' has no clear verdict. Read it, then choose PASS or REVISE.'
+            : r.status === 'approval'
+              ? 'Awaiting approval for ' + label(config, recent!.agent)
+              : recent?.text}
+          <button onClick={() => pick(r.decision ?? recent!.seq)}>Inspect</button>
           {!watching && (
             <button disabled={!!s.active} onClick={() => call({ op: 'cancel', run: r.id })}>
               Cancel run
             </button>
           )}
-          <button
-            className="primary"
-            disabled={!!s.active && !watching}
-            onClick={() => {
-              inspectAgent()
-              call({ op: watching ? 'approve' : 'resume', run: r.id })
-            }}
-          >
-            <Check />
-            {watching ? 'Approve handoff' : 'Resume'}
-          </button>
+          {r.decision && !watching ? (
+            (['PASS', 'REVISE'] as const).map((verdict) => (
+              <button
+                key={verdict}
+                className="primary"
+                disabled={!!s.active}
+                onClick={() => {
+                  inspectAgent()
+                  call({ op: 'decide', run: r.id, verdict })
+                }}
+              >
+                {verdict === 'PASS' ? <Check /> : <RotateCcw />}
+                Choose {verdict}
+              </button>
+            ))
+          ) : (
+            <button
+              className="primary"
+              disabled={!!s.active && !watching}
+              onClick={() => {
+                inspectAgent()
+                call({ op: watching ? 'approve' : 'resume', run: r.id })
+              }}
+            >
+              <Check />
+              {watching ? 'Approve handoff' : 'Resume'}
+            </button>
+          )}
         </div>
       )}
       {r?.status === 'failed' && (

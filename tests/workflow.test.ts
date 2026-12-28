@@ -130,11 +130,13 @@ test('timeout stops a noncooperative adapter, cancel aborts, parallel launches b
   await done(wf)
   assert.equal(c.status, 'cancelled')
 })
-test('usage error is terminal, no retries, no mode change, masks secrets', async (t) => {
+test('usage error after dispatch is terminal, no retries, no mode change, masks secrets', async (t) => {
   let calls = 0
   const { wf, p, store } = make(t, {
-    execute: async () => {
+    execute: async (q) => {
       calls++
+      q.threadReady('thread')
+      q.dispatch('client')
       throw new Stop('429 plan limit. Bearer example_secret_value')
     },
   })
@@ -166,7 +168,7 @@ test('malformed review and inaccessible storage never trigger a later handoff', 
   const { wf, p, store } = make(t, { execute: async () => 'unstructured review' })
   const r = wf.start(p, 'demo')
   await done(wf)
-  assert.equal(r.status, 'failed')
+  assert.equal(r.status, 'paused')
   assert.match(r.events.at(-1)!.text, /PASS or REVISE/)
   assert(!r.events.some((e) => e.agent === 'tester'))
   store.append = () => {

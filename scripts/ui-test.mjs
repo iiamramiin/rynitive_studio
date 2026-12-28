@@ -2,6 +2,7 @@
 import { chromium } from 'playwright-core'
 import { build } from 'esbuild'
 import { createRequire } from 'node:module'
+import { randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -527,6 +528,45 @@ try {
     await button('Cancel run').click()
     await page.locator('.entry.cancelled').waitFor()
   }
+  // Reopen a run whose review lacked a verdict, next to a damaged run file.
+  const records = path.join(tmp, 'Rynitive Studio', 'records')
+  const first = JSON.parse(JSON.stringify(run))
+  const unclear = randomUUID()
+  const review = first.events.find((e) => e.type === 'reply' && e.agent === 'reviewer')
+  const frames = fs
+    .readFileSync(path.join(records, run.id + '.jsonl'), 'utf8')
+    .split('\n')
+    .slice(0, review.seq)
+    .map((line) => JSON.parse(line))
+  for (const frame of frames) frame.state.id = unclear
+  const last = frames.at(-1)
+  last.event.text = 'Looks good to me.'
+  last.event.status = 'paused'
+  Object.assign(last.state, { status: 'paused', step: 2, decision: review.seq })
+  frames[0].state.started = last.state.started = new Date().toISOString()
+  fs.writeFileSync(
+    path.join(records, unclear + '.jsonl'),
+    frames.map((frame) => JSON.stringify(frame) + '\n').join(''),
+  )
+  const damaged = randomUUID() + '.jsonl'
+  fs.writeFileSync(path.join(records, damaged), '{"state":\n{}\n')
+  listener = await restart()
+  await page.reload()
+  await button('Choose PASS').waitFor()
+  assert((await page.locator('.alert').innerText()).includes(damaged))
+  assert.equal(await button('Resume').count(), 0)
+  await snap('decision')
+  await page.locator('.banner').getByRole('button', { name: 'Inspect' }).click()
+  assert.equal(await page.locator('.inspector pre').innerText(), 'Looks good to me.')
+  await button('Choose PASS').click()
+  await page.locator('.entry.completed').waitFor({ timeout: 16000 })
+  const decided = (await state()).current
+  assert.equal(decided.id, unclear)
+  assert.equal(decided.events.filter((e) => e.type === 'reply' && e.agent === 'reviewer').length, 1)
+  await page.locator('.entry.decision').click()
+  assert((await page.locator('.inspector').innerText()).includes('You chose PASS'))
+  assert.equal(fs.readFileSync(path.join(records, damaged), 'utf8'), '{"state":\n{}\n')
+  console.log('PASS · owner verdict for an unclear review, damaged run file skipped and named')
   fs.unlinkSync(entry)
   assert.deepEqual(failures, [])
   console.log('PASS · main process reload, saved approvals, pause, RTLgym Demo correction and evidence')

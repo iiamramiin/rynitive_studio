@@ -1,7 +1,17 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { atomic, clean } from './safety.ts'
-import { type Entry, type Project, type Run, appName, id, order, settings, label } from './domain.ts'
+import {
+  type Entry,
+  type Project,
+  type Run,
+  appName,
+  id,
+  order,
+  settings,
+  statuses,
+  label,
+} from './domain.ts'
 
 export function markdown(r: Run) {
   const literal = (s: string) =>
@@ -76,19 +86,32 @@ export class Store {
         order(settings.parse(p.config))
       }
     }
+    const skipped: string[] = []
     for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl'))) {
-      const fileId = id.parse(file.slice(0, -6))
-      const full = path.join(dir, file),
-        data = fs.readFileSync(full)
-      const end = data.lastIndexOf(10) + 1
-      if (end !== data.length) {
-        fs.copyFileSync(full, full + '.torn-' + Date.now())
-        fs.truncateSync(full, end)
-        this.warning = 'Recovered an incomplete journal write. Review the last event before resuming.'
+      // One unreadable run must not hide the others. Leave the file as it is.
+      try {
+        this.load(file)
+      } catch {
+        skipped.push(file)
       }
-      if (!end) continue
-      const events: Entry[] = []
-      let last
+    }
+    if (skipped.length)
+      this.warning = [
+        this.warning,
+        'Skipped damaged or newer run files, left unchanged: ' + skipped.join(', ') + '.',
+      ]
+        .filter(Boolean)
+        .join(' ')
+    this.runs.sort((a, b) => b.started.localeCompare(a.started))
+  }
+  private load(file: string) {
+    const fileId = id.parse(file.slice(0, -6))
+    const full = path.join(this.dir, file),
+      data = fs.readFileSync(full)
+    const end = data.lastIndexOf(10) + 1
+    const events: Entry[] = []
+    let last: Run | undefined
+    if (end)
       for (const line of data
         .subarray(0, end - 1)
         .toString()
@@ -99,13 +122,20 @@ export class Store {
         events.push(event)
         last = { ...state, config: config ?? last?.config, events } as Run
       }
-      if (last) {
-        order(settings.parse(last.config))
-        this.runs.push(last)
-        this.report(last)
-      }
+    if (last) {
+      order(settings.parse(last.config))
+      if (!statuses.includes(last.status) || !Number.isInteger(last.step)) throw Error('Unknown run state.')
     }
-    this.runs.sort((a, b) => b.started.localeCompare(a.started))
+    // Repair a torn last line only after everything before it was accepted.
+    if (end !== data.length) {
+      fs.copyFileSync(full, full + '.torn-' + Date.now())
+      fs.truncateSync(full, end)
+      this.warning = 'Recovered an incomplete journal write. Review the last event before resuming.'
+    }
+    if (last) {
+      this.runs.push(last)
+      this.report(last)
+    }
   }
   save(p: Project) {
     id.parse(p.id)

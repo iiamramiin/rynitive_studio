@@ -30,6 +30,22 @@ The shell remains open when hidden. Changing projects and starting or resuming a
 
 The bundled Windows runtime uses the MIT-licensed xterm.js 6.1.0-beta.304 and node-pty 1.2.0-beta.18 components from the local VS Code distribution (revision c4453f8ea4). Both native x64 bindings had valid Microsoft signatures. The bundled files use Windows' own ConPTY. Source builds and portable releases require no separate VS Code installation.
 
+### Reliability changes after 0.3.0
+
+These changes are in the source. The packaged 0.3.0 build does not include them.
+
+**Grade order.** Studio follows RTLgym. An unavailable tool or an unfinished simulation decides nothing. After that, any failed check makes the grade failed, even if another check is inconclusive. Tool trouble without a confirmed defect still pauses and costs no correction.
+
+**Review and grade.** The passing grade must refer to the newest Implementer reply. A REVISE after such a grade moves the workflow forward and adds a `review-note` event that references both results. Later prompts and the final event include it. Without a passing grade, REVISE keeps the correction loop.
+
+**Unclear verdict.** The reply is committed in the same journal line that pauses the run and stores its sequence number in `decision`. Resume refuses to continue until the owner chooses. The choice is a `decision` event from the owner and uses the same transition code as a parsed verdict. Live asks for the usual confirmation because later steps send turns.
+
+**Unsent steps.** In Live, an error without a recorded dispatch keeps the handoff and pauses. Resume reuses that handoff. A thread that never had a dispatch has no Codex history, so the step gets a new thread. A recorded dispatch keeps the existing rule: only one matching completed turn can advance the run. The one-turn recovery check still fails on early errors.
+
+**Secret filter.** Text is split into RTL and everything else. RTL means fenced blocks labeled as Verilog, SystemVerilog or VHDL, and bare `module`, `package` or `interface` text up to its end keyword. The filter for RTL removes private keys and text shaped like an issued credential. All other text also loses `name = value` pairs with secret-like names, and `code` or `state` values inside a link. Extracted candidates are always treated as RTL. Imported files are fenced with their extension, so later saves treat them the same way. If a credential is cut from proposed RTL, the run pauses before grading.
+
+**Run files.** Each journal loads on its own. A file with broken JSON, a sequence gap, an unknown setting or an unknown status is skipped and named in the notice. Studio repairs a torn last line only after every earlier line is accepted. Damage in `projects.json` still stops startup.
+
 ## Original plan
 
 The empty starting workspace has Node 24, npm 11, Chromium and a Linux Codex CLI. The target is Windows x64. Use Electron + React + TypeScript with React Flow. Keep the renderer sandboxed and local. The main process owns the folder picker, workflow, journal, OAuth, Codex process and report generator. Only typed intent messages and sanitized view state cross the bridge.
