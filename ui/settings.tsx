@@ -1,0 +1,273 @@
+import { useState } from 'react'
+import { X, Plus, Trash2, FilePlus2, Check } from 'lucide-react'
+import { order, type Agent, type Project, type Config, settings, pilotTask } from '../src/domain.ts'
+import { Icon } from './graph'
+export function Settings({
+  project,
+  close,
+  save,
+  importFile,
+}: {
+  project: Project
+  close: () => void
+  save: (c: Config) => Promise<boolean>
+  importFile: () => Promise<string | undefined>
+}) {
+  const [c, set] = useState(project.config),
+    [index, choose] = useState(-1),
+    [error, warn] = useState('')
+  const a = c.agents[index]
+  const update = (patch: Partial<Config>) => set({ ...c, ...patch })
+  const edit = (patch: Partial<Agent>) =>
+    update({ agents: c.agents.map((agent) => (agent === a ? { ...a, ...patch } : agent)) })
+  async function submit() {
+    try {
+      const parsed = settings.safeParse(c)
+      if (!parsed.success)
+        throw Error(
+          'Check ' + parsed.error.issues[0].path.join(' / ') + '. ' + parsed.error.issues[0].message,
+        )
+      order(parsed.data)
+      if (await save(parsed.data)) close()
+    } catch (e) {
+      warn((e as Error).message)
+    }
+  }
+  return (
+    <div className="cover">
+      <section role="dialog" aria-label="Workflow settings" className="modal settings">
+        <header>
+          <h2>Workflow settings</h2>
+          <button aria-label="Close settings" onClick={close}>
+            <X />
+          </button>
+        </header>
+        <div className="fields">
+          <nav>
+            <button className={a ? '' : 'on'} onClick={() => choose(-1)}>
+              Project & task
+            </button>
+            <small>AGENTS</small>
+            {c.agents.map((b, i) => (
+              <button key={b.id} className={i === index ? 'on' : ''} onClick={() => choose(i)}>
+                <Icon id={b.id} size={16} />
+                <span>{b.name}</span>
+              </button>
+            ))}
+            <button
+              disabled={c.agents.length >= 8}
+              onClick={() => {
+                update({
+                  agents: [
+                    ...c.agents,
+                    {
+                      id: 'worker-' + crypto.randomUUID().slice(0, 8),
+                      name: 'Specialist ' + (c.agents.length - 3),
+                      role: 'Specialist',
+                      prompt: 'Check the evidence and report any gaps.',
+                      after: ['manager'],
+                    },
+                  ],
+                })
+                choose(c.agents.length)
+              }}
+            >
+              <Plus />
+              Add specialist
+            </button>
+          </nav>
+          <div className="form">
+            {a ? (
+              <>
+                <label>
+                  Agent name
+                  <input value={a.name} maxLength={48} onChange={(e) => edit({ name: e.target.value })} />
+                </label>
+                <label>
+                  Role
+                  <input value={a.role} maxLength={48} onChange={(e) => edit({ role: e.target.value })} />
+                </label>
+                <label>
+                  Responsibility & prompt
+                  <textarea
+                    value={a.prompt}
+                    maxLength={2400}
+                    onChange={(e) => edit({ prompt: e.target.value })}
+                  />
+                </label>
+                {index !== 0 && (
+                  <>
+                    <b>Wait for results from</b>
+                    <div className="checks">
+                      {c.agents
+                        .filter((x) => x !== a)
+                        .map((x) => (
+                          <label key={x.id}>
+                            <input
+                              type="checkbox"
+                              checked={a.after.includes(x.id)}
+                              onChange={(e) =>
+                                edit({
+                                  after: e.target.checked
+                                    ? [...a.after, x.id]
+                                    : a.after.filter((y) => y !== x.id),
+                                })
+                              }
+                            />
+                            {x.name}
+                          </label>
+                        ))}
+                    </div>
+                  </>
+                )}
+                <p>
+                  Manager opens and closes the run. Implementation precedes review, then verification. Every
+                  handoff includes the plan and earlier prerequisite replies.
+                </p>
+                {index >= 4 && (
+                  <button
+                    onClick={() => {
+                      update({
+                        agents: c.agents
+                          .filter((b) => b !== a)
+                          .map((b) => ({ ...b, after: b.after.filter((id) => id !== a.id) })),
+                      })
+                      choose(-1)
+                    }}
+                  >
+                    <Trash2 />
+                    Remove specialist
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <label>
+                  Project name
+                  <input maxLength={48} value={c.name} onChange={(e) => update({ name: e.target.value })} />
+                </label>
+                <small>{project.folder}</small>
+                <label>
+                  Verification
+                  <select
+                    aria-label="Verification"
+                    className="verify-select"
+                    value={c.verification ?? ''}
+                    onChange={(e) => update({ verification: e.target.value ? 'popcount16' : undefined })}
+                  >
+                    <option value="">Text review only</option>
+                    <option value="popcount16">RTLgym · popcount16</option>
+                  </select>
+                </label>
+                {c.verification && (
+                  <>
+                    <label>
+                      Demo and Pilot starting design
+                      <select
+                        aria-label="Demo and Pilot starting design"
+                        className="verify-select"
+                        value={c.fixture ?? (c.revisionDemo ? 'bug_width' : 'good_loop')}
+                        onChange={(e) => update({ fixture: e.target.value as Config['fixture'] })}
+                      >
+                        <option value="good_loop">Correct accumulator</option>
+                        <option value="bug_width">Width bug · fails at FFFF</option>
+                        <option value="escape_rare_input">Rare input · formal mismatch at BEEF</option>
+                      </select>
+                    </label>
+                    <p>
+                      Demo simulates all checks. Pilot uses scripted roles and a real local worker. Live
+                      grades Codex proposals. Pilot and Live require the local Docker image.
+                    </p>
+                  </>
+                )}
+                <label>
+                  {c.verification ? 'Fixed benchmark task' : 'Task'}
+                  <textarea
+                    rows={5}
+                    maxLength={16000}
+                    readOnly={!!c.verification}
+                    value={c.verification ? pilotTask : c.task}
+                    onChange={(e) => update({ task: e.target.value })}
+                  />
+                </label>
+                {!c.verification && (
+                  <div className="spread">
+                    <button
+                      onClick={async () => {
+                        const text = await importFile()
+                        if (text) update({ task: c.task + text })
+                      }}
+                    >
+                      <FilePlus2 />
+                      Append project source
+                    </button>
+                    <small>{c.task.length} / 16,000</small>
+                  </div>
+                )}
+                <p>
+                  {c.verification
+                    ? 'Your original task is preserved. Select text review to restore it. Live sends the benchmark, role prompts, replies and public diagnostics to OpenAI.'
+                    : 'Live sends this text to OpenAI. Review it for secrets. Demo uses the counter example.'}
+                </p>
+                <div className="nums">
+                  <label>
+                    Minutes per turn
+                    <input
+                      type="number"
+                      min="1"
+                      max="120"
+                      value={c.minutes}
+                      onChange={(e) => update({ minutes: Number(e.target.value) })}
+                    />
+                  </label>
+                  <label>
+                    Correction retries
+                    <input
+                      type="number"
+                      min="0"
+                      max="3"
+                      value={c.retries}
+                      onChange={(e) => update({ retries: Number(e.target.value) })}
+                    />
+                  </label>
+                  <label>
+                    ChatGPT model
+                    <input value={c.model} onChange={(e) => update({ model: e.target.value })} />
+                  </label>
+                </div>
+                <div className="checks">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={c.manual}
+                      onChange={(e) => update({ manual: e.target.checked })}
+                    />
+                    Approve every handoff
+                  </label>
+                  {!c.verification && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={c.revisionDemo}
+                        onChange={(e) => update({ revisionDemo: e.target.checked })}
+                      />
+                      Demo requests a correction
+                    </label>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+        <footer>
+          <span className="error">{error}</span>
+          <button onClick={close}>Cancel</button>
+          <button className="primary" onClick={submit}>
+            <Check />
+            Save workflow
+          </button>
+        </footer>
+      </section>
+    </div>
+  )
+}

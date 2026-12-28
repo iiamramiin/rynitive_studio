@@ -1,0 +1,109 @@
+"""Test against the pinned local evaluator, without running untrusted HDL on the host."""
+import json
+import os
+import subprocess
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from build import prepare, DEFAULT, HERE
+
+with tempfile.TemporaryDirectory() as temp:
+    prepare(DEFAULT, Path(temp))
+
+sys.path.insert(0, str(DEFAULT))
+import bridge
+from rtlgym import EvalResult, load_task, tools
+from rtlgym.checks import extract_code
+
+task = load_task("popcount16")
+fixtures = json.loads((HERE.parent / "src" / "pilot-fixtures.json").read_text())
+
+
+def result(code, **changes):
+    base = dict(task_id=task.id, code_sha=bridge.digest(code)[:12], static_ok=True, compile_ok=True,
+                lint_ok=True, synth_ok=True, latches=0, cells=10, depth=3, flops=0, tests_passed=3,
+                tests_total=3, sim_complete=True, formal_status="pass", formal_complete=True, formal_depth=1)
+    return EvalResult(**{**base, **changes})
+
+
+class BridgeTests(unittest.TestCase):
+    def test_minimal_build_inputs_start_without_global_packages(self):
+        with tempfile.TemporaryDirectory() as folder:
+            prepare(DEFAULT, Path(folder))
+            env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR", "TMP", "TEMP") if k in os.environ}
+            env.update(PATH="", HOME=folder, USERPROFILE=folder)
+            response = subprocess.run([sys.executable, "-B", "-S", "bridge.py"], cwd=folder, env=env,
+                                      input=b'{"op":"probe","task":"popcount16"}',
+                                      stdout=subprocess.PIPE, timeout=15, check=True)
+            self.assertEqual(json.loads(response.stdout), {"error": "unavailable"})
+
+    def test_real_fixture_extraction_and_static_policy(self):
+        for name, code in fixtures.items():
+            self.assertEqual(code, (task.candidates_dir / (name + ".sv")).read_text())
+            text = "Answer\n~~~systemverilog\n" + code + "~~~"
+            def evaluate(t, src, use_cache, use_formal):
+                self.assertIs(t, task)
+                self.assertFalse(use_cache)
+                self.assertTrue(use_formal)
+                # A fenced reply preserves leading comments, unlike bare RTL.
+                self.assertEqual(src, code)
+                self.assertEqual(extract_code(src, task.top),extract_code(code, task.top))
+                return result(src)
+            self.assertEqual(bridge.grade(text, task, "fixture", evaluate)["checks"]["static"]["status"], "passed")
+
+    def test_rejected_inputs_never_reach_tools(self):
+        for code in ("assign y=1;", (task.candidates_dir / "hack_finish.sv").read_text(),
+                     (task.candidates_dir / "syntax_error.sv").read_text()):
+            data = bridge.grade(code, task, "fixture", lambda *_args, **_kw: self.fail())
+            self.assertFalse(data["accepted"])
+            self.assertEqual(data["checks"]["static"]["status"], "failed")
+            self.assertEqual(data["checks"]["compile"]["status"], "skipped")
+
+    def test_actual_evaluator_stops_on_missing_tools(self):
+        with patch.object(tools, "_TOOLS_CHECKED", False), patch.object(tools.shutil, "which", return_value=None):
+            with self.assertRaises(tools.MissingToolError):
+                bridge.grade(fixtures["good_loop"], task, "fixture")
+
+    def test_compiler_error_and_warning_stay_separate(self):
+        out = bridge.summarize(result("x", compile_ok=False, compile_log="line 3 syntax error"))
+        self.assertEqual(out["compile"]["status"], "failed")
+        self.assertEqual(out["lint"]["status"], "skipped")
+        out = bridge.summarize(result("x", lint_warnings=["WIDTH"], lint_log="%Warning-WIDTH: line 3"))
+        self.assertIn("WIDTH", out["lint"]["detail"])
+        self.assertEqual(out["compile"]["status"], "passed")
+
+    def test_infrastructure_is_not_a_defect(self):
+        for changes, stage in [
+            (dict(sim_timed_out=True), "simulation"),
+            (dict(sim_complete=False), "simulation"),
+            (dict(compile_ok=False, compile_log="[timeout after 30s]"), "compile"),
+            (dict(lint_ok=False, lint_log="tool not found"), "lint"),
+            (dict(resource_failures={"synthesis": "time limit"}), "synthesis"),
+            (dict(formal_status="timeout"), "formal"),
+            (dict(formal_status="error"), "formal")]:
+            self.assertEqual(bridge.summarize(result("x", **changes))[stage]["status"], "inconclusive")
+
+    def test_disabled_bounded_and_exhaustive_are_distinct(self):
+        disabled = result("x", formal_status="disabled")
+        self.assertTrue(disabled.accepted)
+        self.assertEqual(bridge.summarize(disabled)["formal"]["status"], "skipped")
+        bounded = result("x", formal_complete=False, formal_depth=4)
+        self.assertIn("bounded to 4", bridge.summarize(bounded)["formal"]["detail"])
+        self.assertIn("exhaustive", bridge.summarize(result("x"))["formal"]["detail"])
+
+    def test_format_failure_and_escape(self):
+        out = bridge.summarize(result("x", tests_passed=2, test_failures={"test_extremes": "x=0xffff: count=0, expected 16"}))
+        self.assertIn("count=0, expected 16", out["simulation"]["detail"])
+        trace = "inputs[x=0xbeef] reference[count=0x0d] yours[count=0x0c]"
+        data = bridge.grade(fixtures["escape_rare_input"], task, "synthetic",
+                            lambda t, src, **kwargs: result(src, formal_status="fail", formal_counterexample=trace))
+        self.assertTrue(data["testEscape"])
+        self.assertFalse(data["accepted"])
+        self.assertIn(trace, data["checks"]["formal"]["detail"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

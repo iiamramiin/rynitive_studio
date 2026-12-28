@@ -1,0 +1,18 @@
+{
+  "LICENSE": "3f7eb23d225954de7fc113eab8f37565e2dadaaf24b844a2d5ff519968f5c93f",
+  "scripts/setup_sv2v.sh": "4936585db58f99439fa4e7491272d5df5c9202ea85b83e032baa67721e7b1e34",
+  "rtlgym/__init__.py": "41326165faf441f4b8e997db4eb89a8c0b582a0260e93ad733d49060baae2270",
+  "rtlgym/checks.py": "7f30429396185f27bb3c35788cda155fcc71884a79e01329ea36d677787f32e2",
+  "rtlgym/constant_mod5.v": "d5774f1516dd58a38b76095bc8bf2f357bd7efc069dcb5f595a8784492591549",
+  "rtlgym/env.py": "8483bf26867cbab3bfa367ac44af4b946447d33a81c3166e339ce5f3b77ba0f9",
+  "rtlgym/evaluator.py": "4612de18af3d980b687c66b5dc8c5a0edb73de5a150bd31cca5fadc07b2c73a6",
+  "rtlgym/formal.py": "81e357cb308aa25cefb870199fdc37c0c8b487a330cada7e895d30523129ea1c",
+  "rtlgym/reward.py": "7cd171cc9a776b88ac36bdad0f448bb3f23a774c791b5cedf730b041bf3f9e74",
+  "rtlgym/simworker.py": "d96c8360e37080c77a8ed162637a247e4838f5e65bfd38bd284d952e92afaea7",
+  "rtlgym/task.py": "2952a8ed6fc0bb1d0d4dd5edeef4ac5534a6a2f251a769b118341c49a15ea58c",
+  "rtlgym/tools.py": "9fa7081ff6b18fa99192f02b3852badd3d8f1740626671ba64a7ba46c4564568",
+  "tasks/popcount16/ref.sv": "a8702195bfc727d0beb2f0a3f9f5b9000320440970ea7639334ddd11920a6551",
+  "tasks/popcount16/spec.md": "83ff035da2ccee4155e3f94bafb4fc0c09e79317c390de760132dbb3d90124b4",
+  "tasks/popcount16/task.toml": "6746bd1ddc44147601f9ed71718d910ec56fee711e920cfb5bc17836bce502b4",
+  "tasks/popcount16/test_popcount16.py": "3d1a852041f947b7cf52e21e6b45386f420177f24d2a3095ed5add7481a26172"
+}

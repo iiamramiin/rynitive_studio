@@ -1,0 +1,539 @@
+// Test the production renderer and main intent handler with an isolated native shell double.
+import { chromium } from 'playwright-core'
+import { build } from 'esbuild'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
+import fs from 'node:fs'
+import path from 'node:path'
+import os from 'node:os'
+import assert from 'node:assert/strict'
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rynitive-studio-ui-'))
+const dist = path.resolve('dist')
+const url = pathToFileURL(path.join(dist, 'index.html')).href
+let pending = Promise.withResolvers()
+let openOwner
+const project = path.join(tmp, 'Example')
+let confirmNext = false
+const approvals = []
+fs.mkdirSync(project)
+const browser = await chromium.launch(
+  process.env.QA_CHROMIUM
+    ? { executablePath: process.env.QA_CHROMIUM }
+    : process.platform === 'win32'
+      ? { channel: 'msedge' }
+      : {},
+)
+const page = await browser.newPage({ viewport: { width: 1440, height: 930 } })
+page.setDefaultTimeout(7000)
+const failures = []
+page.on('pageerror', (e) => failures.push(e.message))
+page.on('console', (m) => {
+  if (['warning', 'error'].includes(m.type())) console.log(m.type(), m.text().slice(0, 300))
+})
+const sender = {
+  mainFrame: { url },
+  setWindowOpenHandler() {},
+  on() {},
+  send(_, s) {
+    void page.evaluate((s) => window.update?.(s), s).catch(() => {})
+  },
+}
+const shell = {
+  app: {
+    setName(name) {
+      assert.equal(name, 'Rynitive Studio')
+    },
+    getPath: () => tmp,
+    setPath() {},
+    requestSingleInstanceLock: () => true,
+    on() {},
+    whenReady: () => Promise.resolve(),
+    getAppPath: () => process.cwd(),
+  },
+  dialog: {
+    showMessageBoxSync(_, options) {
+      assert(['Review project operation', 'Interactive PowerShell'].includes(options.title))
+      assert.equal(options.defaultId, 0)
+      assert.equal(options.cancelId, 0)
+      approvals.push(options)
+      const choice = confirmNext
+      confirmNext = false
+      return Number(choice)
+    },
+    showOpenDialogSync: () => [project],
+    showErrorBox: (_, message) => {
+      throw Error(message)
+    },
+  },
+  Menu: { setApplicationMenu() {} },
+  ipcMain: {
+    handle: (name, fn) => {
+      if (name === 'intent') pending.resolve(fn)
+      else if (name === 'owner-open') openOwner = fn
+    },
+    on() {},
+  },
+  safeStorage: { isEncryptionAvailable: () => false },
+  session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {} } },
+  BrowserWindow: class {
+    webContents = sender
+    isDestroyed() {
+      return false
+    }
+    loadURL() {}
+  },
+}
+try {
+  globalThis.testShell = shell
+  const entry = path.join(dist, 'test.cjs')
+  await build({
+    entryPoints: ['src/main.ts'],
+    outfile: entry,
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    plugins: [
+      {
+        name: 'test-shell',
+        setup(b) {
+          b.onResolve({ filter: /^electron$/ }, () => ({ path: 'electron', namespace: 'test' }))
+          b.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
+            contents: 'module.exports=globalThis.testShell',
+          }))
+        },
+      },
+    ],
+  })
+  const require = createRequire(import.meta.url)
+  async function restart() {
+    pending = Promise.withResolvers()
+    delete require.cache[entry]
+    require(entry)
+    return await pending.promise
+  }
+  let listener = await restart()
+  await page.exposeFunction('invoke', (a) => listener({ sender, senderFrame: sender.mainFrame }, a))
+  await page.exposeFunction('reviewOwner', (a) => openOwner({ sender, senderFrame: sender.mainFrame }, a))
+  // Exercise the packaged preload with a local IPC double. Echo keystrokes
+  // without executing any UI-supplied text. The actual PTY has a separate test.
+  const preload = fs.readFileSync(path.join(dist, 'preload.cjs'), 'utf8')
+  await page.addInitScript({
+    content: `(() => {
+    const channels = new Map()
+    const ipcRenderer = {
+      on(k,f) { channels.set(k,f); if(k==='state') window.update=s=>f(null,s) },
+      removeListener(k) { channels.delete(k) },
+      invoke(k,a) {
+        if(k==='intent') return window.invoke(a)
+        if(!window.allowTestConsole) return window.reviewOwner(a)
+        window.testSession=a.session
+        setTimeout(()=>channels.get('owner-output')?.(null,a.session,{data:'PS > '}),20)
+        return Promise.resolve('')
+      },
+      send(k,m) {
+        if(m.kind==='input') {
+          window.testKeys=(window.testKeys||'')+m.data
+          channels.get('owner-output')?.(null,m.session,{data:m.data})
+        }
+        if(m.kind==='resize') window.testRows=m.rows
+        if(m.kind==='close') window.testClosed=true
+      }
+    }
+    const require = () => ({ipcRenderer,contextBridge:{ exposeInMainWorld: (key,v)=>window[key]=v }})
+    ${preload}
+  })();`,
+  })
+  await page.goto(url)
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const snap = async (name) => {
+    if (process.env.QA_SHOTS) await page.screenshot({ path: path.join(process.env.QA_SHOTS, name + '.png') })
+  }
+  await page.locator('.node').last().waitFor()
+  assert.equal(await page.title(), 'Rynitive Studio')
+  assert.equal(await page.locator('.brand').innerText(), 'Rynitive Studio')
+  await page.waitForTimeout(400)
+  assert.equal(await page.locator('.node').count(), 5)
+  assert.equal(await page.locator('.react-flow__edge').count(), 4)
+  await snap('idle')
+  await button('Run demo').click()
+  await page.locator('.node.running').first().waitFor()
+  await page.locator('.entry.completed').waitFor({ timeout: 16000 })
+  assert.equal(await page.locator('.node.completed:visible').count(), 4)
+  await page.waitForTimeout(250)
+  await snap('completed')
+  const run = await page.evaluate(async () => (await window.desk.call({ op: 'load' })).snapshot.current)
+  assert.equal(run.status, 'completed')
+  assert.equal(await page.locator('.stamp').count(), 8)
+  const msg = run.events.find((e) => e.type === 'reply' && e.agent === 'tester')
+  await page.locator('.stamp[title^="#' + msg.seq + ' "]').click()
+  assert.equal(await page.locator('.inspector pre').innerText(), msg.text)
+  const report = fs.readFileSync(path.join(tmp, 'Rynitive Studio', 'records', run.id + '.md'), 'utf8')
+  const lab = path.join(tmp, 'Rynitive Studio', 'Counter lab')
+  const counter = path.join(lab, 'counter.sv')
+  await page.locator('.entry.reply').filter({ hasText: 'Implementer' }).click()
+  await button('Review source').click()
+  await button('Preview change').click()
+  await button('Reject').click()
+  await button('Preview change').click()
+  await button('Approve change').click()
+  await button('Preview change').waitFor()
+  assert.equal(approvals.length, 1)
+  assert(!fs.existsSync(counter))
+  await button('Preview change').click()
+  await snap('change')
+  confirmNext = true
+  await button('Approve change').click()
+  const editor = page.getByLabel('Source editor')
+  await editor.waitFor()
+  assert.equal(
+    fs.readFileSync(counter, 'utf8'),
+    run.events.find((e) => e.agent === 'implementer' && e.type === 'reply').text,
+  )
+  await editor.fill('// locally edited\n' + (await editor.inputValue()))
+  await editor.press('Control+s')
+  await button('Approve change').waitFor()
+  await snap('diff')
+  assert(!fs.readFileSync(counter, 'utf8').includes('locally edited'))
+  confirmNext = true
+  await button('Approve change').click()
+  await editor.waitFor()
+  assert(fs.readFileSync(counter, 'utf8').includes('locally edited'))
+  await button('Close source').click()
+  await button('counter.sv').click()
+  await editor.press('Control+f')
+  await page.getByLabel('Find in source').fill('posedge')
+  await button('Next').click()
+  assert.equal(await editor.evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd)), 'posedge')
+  await button('Close search').click()
+  await page.getByLabel('PowerShell command').fill('Get-Content ../secret.txt')
+  await button('Review command').click()
+  await page.getByRole('alert').waitFor()
+  assert.equal(approvals.length, 3)
+  await page.getByLabel('PowerShell command').fill('Get-FileHash counter.sv')
+  await button('Review command').click()
+  await button('Reject').click()
+  if (process.platform === 'win32') {
+    await button('Review command').click()
+    confirmNext = true
+    await button('Approve command').click()
+    await page.getByText('Command finished').waitFor({ timeout: 18000 })
+    assert.match(await page.getByLabel('Terminal output').innerText(), /[0-9a-f]{64}/)
+  }
+  await page.setViewportSize({ width: 1090, height: 740 })
+  await snap('editor')
+  assert(
+    await page.evaluate(
+      () =>
+        document.body.scrollWidth <= innerWidth &&
+        document.querySelector('.source-layer textarea').clientHeight > 180,
+    ),
+  )
+  const original = await editor.inputValue()
+  const sample = '// test\nmodule popcount16 (\n    input  logic [15:0] x,\n    output logic [4:0] count\n);'
+  await editor.fill(sample)
+  async function columnDrag(row, col, last, end) {
+    const grid = await editor.evaluate((el) => {
+      const style = getComputedStyle(el)
+      const box = el.getBoundingClientRect()
+      const marker = document.createElement('span')
+      marker.style.fontFamily = style.fontFamily
+      marker.style.fontSize = style.fontSize
+      marker.style.fontVariantLigatures = 'none'
+      marker.style.position = 'absolute'
+      marker.textContent = '0'.repeat(100)
+      document.body.appendChild(marker)
+      const width = marker.getBoundingClientRect().width / 100
+      marker.remove()
+      return {
+        x: box.left + parseFloat(style.paddingLeft) - el.scrollLeft,
+        y: box.top + parseFloat(style.paddingTop) - el.scrollTop,
+        width,
+        height: parseFloat(style.lineHeight),
+      }
+    })
+    const move = (r, c) =>
+      page.mouse.move(grid.x + c * grid.width, grid.y + (r - 0.5) * grid.height, { steps: 4 })
+    await move(row, col)
+    await page.keyboard.down('Alt')
+    await page.mouse.down()
+    await move(last, end)
+    await page.mouse.up()
+    await page.keyboard.up('Alt')
+    await page.locator('.column-selection').waitFor()
+  }
+  await columnDrag(3, 4, 4, 4)
+  await page.keyboard.type('hi')
+  assert.equal(await editor.inputValue(), sample.replaceAll('    ', '    hi'))
+  await snap('column')
+  await page.keyboard.press('Backspace')
+  assert.equal(await editor.inputValue(), sample.replaceAll('    ', '    h'))
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+z')
+  assert.equal(await editor.inputValue(), sample.replaceAll('    ', '    hi'))
+  await page.keyboard.press('Control+y')
+  assert.equal(await editor.inputValue(), sample.replaceAll('    ', '    h'))
+  await columnDrag(4, 5, 3, 4)
+  await page.keyboard.press('Delete')
+  assert.equal(await editor.inputValue(), sample)
+  await columnDrag(3, 4, 4, 6)
+  await page.keyboard.type('XX')
+  assert.equal(await editor.inputValue(), sample.replace('input', 'XXput').replace('output', 'XXtput'))
+  await editor.click()
+  assert.equal(await page.locator('.column-selection').count(), 0)
+  const long = 'x'.repeat(180)
+  await editor.fill(Array(45).fill(long).join('\n'))
+  await editor.evaluate((el) => {
+    el.scrollTop = 420
+    el.scrollLeft = 320
+  })
+  await columnDrag(24, 60, 23, 60)
+  await page.keyboard.type('hi')
+  assert.deepEqual(
+    (await editor.inputValue())
+      .split('\n')
+      .map((line) => line.indexOf('hi'))
+      .filter((i) => i >= 0),
+    [60, 60],
+  )
+  await columnDrag(23, 60, 24, 62)
+  const copied = await editor.evaluate((el) => {
+    const clipboardData = new DataTransfer()
+    el.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }))
+    const text = clipboardData.getData('text/plain')
+    clipboardData.setData('text/plain', 'ab\r\ncd')
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    return text
+  })
+  assert.equal(copied, 'hi\nhi')
+  assert.deepEqual(
+    (await editor.inputValue())
+      .split('\n')
+      .slice(22, 24)
+      .map((line) => line.slice(60, 62)),
+    ['ab', 'cd'],
+  )
+  await editor.press('Escape')
+  assert.equal(fs.readFileSync(counter, 'utf8'), original)
+  await editor.fill(original)
+  console.log('PASS - Alt+drag, typing, undo/redo, reverse drag, delete, replace, scroll, clipboard and exit')
+  if (process.platform === 'win32') {
+    await button('PowerShell').click()
+    await page.getByText('PowerShell startup cancelled.').waitFor()
+    assert.equal(approvals.at(-1).title, 'Interactive PowerShell')
+    assert(approvals.at(-1).detail.includes(fs.realpathSync.native(lab)))
+    await page.evaluate(() => {
+      window.allowTestConsole = true
+    })
+    await button('Start PowerShell').click()
+    await page.getByText('Interactive · your Windows account').waitFor()
+    await page.locator('#owner-terminal .xterm-rows').getByText('PS >').first().waitFor()
+    await page.locator('#owner-terminal .xterm-helper-textarea').waitFor({ state: 'attached' })
+    await page.keyboard.type('interactive')
+    await page.waitForFunction(() => window.testKeys === 'interactive')
+    await snap('interactive')
+    assert.deepEqual(await page.evaluate(() => Object.keys(window.desk.console).sort()), [
+      'clear',
+      'close',
+      'focus',
+      'start',
+    ])
+    await page.evaluate(() => {
+      document
+        .querySelector('#owner-terminal textarea')
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'A', bubbles: true }))
+    })
+    assert.equal(await page.evaluate(() => window.testKeys), 'interactive')
+    await button('Expand terminal').click()
+    await page.waitForFunction(() => window.testRows > 12)
+    await button('Restore terminal').click()
+    await button('Read-only').click()
+    await page.getByLabel('PowerShell command').fill('Get-Location')
+    await page.getByLabel('PowerShell command').press('Enter')
+    await button('Reject').click()
+    assert.equal(await page.evaluate(() => window.testKeys), 'interactive')
+    await button('PowerShell').click()
+    await page.keyboard.type('!')
+    assert.equal(await page.evaluate(() => window.testKeys), 'interactive!')
+    page.once('dialog', (d) => d.accept())
+    await button('End session').click()
+    await page.waitForFunction(() => window.testClosed)
+    console.log(
+      'PASS - isolated terminal, native cancel, tab switching, input, resize, close and read-only isolation',
+    )
+  }
+  await button('New source').click()
+  await page.getByLabel('Project-relative file').fill('sample.py')
+  await button('Create draft').click()
+  await editor.fill('print("local")\n')
+  await button('Review save').click()
+  confirmNext = true
+  await button('Approve change').click()
+  await button('sample.py').waitFor()
+  assert.equal(fs.readFileSync(path.join(lab, 'sample.py'), 'utf8'), 'print("local")\n')
+  await page.setViewportSize({ width: 1440, height: 930 })
+  await button('Agents').click()
+  await page.locator('.entry.reply').filter({ hasText: 'Tester' }).click()
+  await button('Review command').click()
+  await button('Approve command').waitFor()
+  assert.equal(await page.locator('.command-preview h2').innerText(), 'Get-ChildItem')
+  await button('Reject').click()
+  await button('Agents').click()
+  assert.equal(fs.readFileSync(path.join(tmp, 'Rynitive Studio', 'records', run.id + '.md'), 'utf8'), report)
+  console.log(
+    'PASS · scoped editor, creation, review/reject/accept, proposal origin, terminal, saved report isolation',
+  )
+  assert(report.startsWith('# Rynitive Studio execution report\n'))
+  assert(report.includes('### ' + msg.seq + ' · reply · ' + msg.time))
+  await page.locator('.node').filter({ hasText: 'Reviewer' }).click()
+  assert((await page.locator('.inspector').innerText()).includes('demo-reviewer'))
+  await page.locator('button').filter({ hasText: 'Event log' }).click()
+  assert.equal(await page.locator('.entry').count(), run.events.length)
+  await page.reload()
+  await page.locator('.entry.completed').waitFor()
+  await page.locator('.stamp').last().waitFor()
+  await button('Configure').click()
+  await page.getByLabel('Approve every handoff').check()
+  await button('Add specialist').click()
+  await page.getByLabel('Agent name').fill('Timing')
+  await button('Save workflow').click()
+  await button('Run demo').click()
+  await button('Approve handoff').click()
+  await button('Approve handoff').waitFor()
+  const state = () => page.evaluate(async () => (await window.desk.call({ op: 'load' })).snapshot)
+  const approval = (await state()).current
+  assert.equal(approval.status, 'approval')
+  listener = await restart()
+  await page.reload()
+  await button('Resume').waitFor()
+  assert.deepEqual((await state()).current, JSON.parse(JSON.stringify(approval)))
+  await button('Resume').click()
+  await button('Approve handoff').click()
+  await button('Pause after step').click()
+  await page.locator('.entry.paused').first().waitFor()
+  const checkpoint = (await state()).current
+  assert.equal(checkpoint.step, 2)
+  listener = await restart()
+  await page.reload()
+  await button('Resume').waitFor()
+  assert.deepEqual((await state()).current, JSON.parse(JSON.stringify(checkpoint)))
+  await button('Resume').click()
+  await button('Approve handoff').click()
+  await button('Approve handoff').waitFor()
+  assert.equal((await state()).current.events.filter((e) => e.type === 'handoff').length, 3)
+  await button('Cancel').click()
+  await page.locator('.entry.cancelled').waitFor()
+  await button('New project').click()
+  await page.getByLabel('Project name').fill('UART')
+  await button('Choose folder').click()
+  await button('Close settings').click()
+  await button('Project files').click()
+  await page.getByText('No supported sources in this folder.').waitFor()
+  assert.equal(await button('counter.sv').count(), 0)
+  await button('Agents').click()
+  assert.equal(await page.locator('.node').count(), 5)
+  await button('Counter lab').click()
+  await page.locator('.node').filter({ hasText: 'Timing' }).waitFor()
+  assert.equal(await page.locator('.node').count(), 6)
+  await page.setViewportSize({ width: 1090, height: 740 })
+  await page.waitForTimeout(300)
+  await snap('small')
+  await button('UART').click()
+  await button('Configure').click()
+  await page.getByLabel('Verification', { exact: true }).selectOption('popcount16')
+  await page.getByLabel('Demo and Pilot starting design').selectOption('escape_rare_input')
+  await snap('settings')
+  await button('Save workflow').click()
+  await button('Pilot').waitFor()
+  await button('Run demo').click()
+  await page.locator('.entry.completed').waitFor({ timeout: 20000 })
+  const benchmark = (await state()).current
+  const results = benchmark.events.filter((e) => e.type === 'grade')
+  assert.deepEqual(
+    results.map((e) => e.grade.verdict),
+    ['failed', 'passed'],
+  )
+  assert(results.every((e) => e.source === 'demo'))
+  for (const [seq, type] of [
+    [13, 'grade'],
+    [14, 'revision'],
+    [15, 'handoff'],
+    [21, 'grade'],
+    [36, 'reply'],
+  ]) {
+    const event = benchmark.events[seq - 1]
+    assert.equal(event.type, type)
+    await page
+      .locator('.entry')
+      .filter({ has: page.getByText('#' + seq, { exact: true }) })
+      .click()
+    assert((await page.locator('.inspector').textContent()).includes('#' + seq + ' · ' + type))
+    if (type !== 'grade') assert.equal(await page.locator('.inspector pre').textContent(), event.text)
+  }
+  assert(benchmark.events[14].text.includes(benchmark.events[12].text))
+  assert(benchmark.events[35].text.includes(benchmark.events[20].grade.codeHash))
+  assert.equal(await page.locator('.stamp').count(), 10)
+  await page.locator('.entry.grade').first().click()
+  assert.match(await page.locator('.evidence').innerText(), /BEEF/)
+  await page.locator('.stamp[title^="#' + results[0].seq + ' "]').waitFor()
+  assert.equal(await page.locator('.evidence section').count(), 6)
+  assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false)
+  await page.setViewportSize({ width: 1440, height: 930 })
+  await page.waitForTimeout(300)
+  await snap('verification')
+  await page.locator('.grade-link').click()
+  assert.match(await page.locator('.evidence').innerText(), /Simulated.+passed/)
+  assert.equal(await page.locator('.node.completed:visible').count(), 5)
+  const evidence = fs.readFileSync(path.join(tmp, 'Rynitive Studio', 'records', benchmark.id + '.md'), 'utf8')
+  for (const e of results) assert(evidence.includes(e.grade.codeHash))
+  listener = await restart()
+  await page.reload()
+  await page.locator('.entry.completed').waitFor()
+  assert.equal((await state()).current.id, benchmark.id)
+  assert.equal(await page.locator('.switch .active').innerText(), 'Demo')
+  // The test double exposes neither a live registration nor permission to
+  // invoke an installed Docker daemon. A preflight failure must be actionable.
+  if (
+    process.platform === 'win32' &&
+    !fs.existsSync(
+      path.join(
+        process.env.LOCALAPPDATA || '.',
+        'Programs',
+        'DockerDesktop',
+        'resources',
+        'bin',
+        'docker.exe',
+      ),
+    ) &&
+    !fs.existsSync(
+      path.join(
+        process.env.ProgramFiles || 'C:\\Program Files',
+        'Docker',
+        'Docker',
+        'resources',
+        'bin',
+        'docker.exe',
+      ),
+    )
+  ) {
+    await button('Pilot').click()
+    await button('Run pilot').click()
+    await button('Resume').waitFor()
+    const paused = (await state()).current
+    assert.equal(paused.status, 'paused')
+    assert.equal(paused.mode, 'pilot')
+    assert.equal(paused.round, 0)
+    assert(!paused.events.some((e) => e.type === 'dispatch'))
+    assert.match(await page.locator('.banner').innerText(), /RTLgym unavailable/)
+    await button('Cancel run').click()
+    await page.locator('.entry.cancelled').waitFor()
+  }
+  fs.unlinkSync(entry)
+  assert.deepEqual(failures, [])
+  console.log('PASS · main process reload, saved approvals, pause, RTLgym Demo correction and evidence')
+  console.log(
+    'PASS · graph, inspector, report, event log, reload, approval, cancellation, extra worker, tab isolation',
+  )
+} finally {
+  await browser.close()
+  fs.rmSync(tmp, { recursive: true, force: true })
+}

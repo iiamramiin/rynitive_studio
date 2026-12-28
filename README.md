@@ -1,0 +1,190 @@
+# Rynitive Studio · Windows 0.3.0
+
+A personal desktop console for a manager, implementer, reviewer, tester and up to four additional specialists. The included counter example exercises response-based orchestration. Each real role uses a separate local Codex thread. The controller sends the public output of completed turns as input to later turns.
+
+**[Current capabilities and next milestone](CAPABILITIES.md)** · [Verification history](PROGRESS.md)
+
+## Start from this source folder on Windows 11 x64
+
+Close older Studio windows first. The launcher opens 0.3.0. Settings and histories stay in AppData. Avoid opening new journals with an older app.
+
+1. Double-click `Start-Rynitive-Studio.cmd` in File Explorer. Keep its window open during setup. When the packaged folder already exists the launcher opens it directly. The first build from source needs internet access to nodejs.org, npm and GitHub. It uses a compatible Node.js 24 installation when available. Otherwise it downloads Node.js 24.24.0 x64, verifies its SHA-256 and extracts it under `.check` for this project only.
+2. Setup installs the locked dependencies with `npm ci`, which replaces the generated `node_modules` folder, then builds and opens `release\Rynitive Studio 0.3.0\Rynitive Studio.exe`. There is no install location prompt. On later launches the script reuses the existing build. To rebuild after editing source, close the app and move the existing `release\Rynitive Studio 0.3.0` folder aside first.
+3. In **Counter lab**, leave **Demo** selected and click **Run demo**. Click an arrow timestamp or a timeline entry to read the message in **Inspector**. **Event log** includes lifecycle events. **Report** reveals the Markdown file in Explorer. Demo needs no account.
+
+To relocate the application, close it and move the whole `release\Rynitive Studio 0.3.0` folder. Open `Rynitive Studio.exe` at its new location. The launcher in the source folder always looks under `release`. Your settings and run history remain in `%APPDATA%\Rynitive Studio`.
+
+## Start from a portable Windows ZIP
+
+1. Use a local Windows 11 x64 account and allow about 1 GB for the extracted program, plus space for run history. Extract the entire Windows ZIP to a private local folder. Keep the EXE, DLLs, locales and resources together.
+2. Open the extracted **Rynitive Studio** folder and double-click `Rynitive Studio.exe`. The portable build includes Electron 45.8.2 and Codex CLI 0.180.0. No Node.js, global Codex login or API credentials are needed for this build. There is no installer, updater or Rynitive Studio code-signing certificate. If Windows or organizational policy blocks the program, stop and use a trusted source build when permitted.
+3. Start with **Counter lab → Run demo**. All demo replies are scripted and tagged. Demo does not use your plan. The initial Counter lab directory is inside the local application data folder. Click **+**, name a project and choose a local folder for your own tab.
+4. Click **Configure**. Edit the task, name, time limit, correction budget, model or per-handoff approval. Select an agent to edit its name, role, prompt and dependencies. Save changes before launching. Use **Add specialist** for another reader. The counter demo uses a fixed example even when you change the task.
+5. To attach context, use **Append project source**. Review the appended plain text before saving. Supported UTF-8 file extensions include .v, .vh, .sv, .svh, .vhd, .vhdl, .py, .c, .cpp, .h, .rs, .ts, .js, .md and .txt. The file must be a regular, unlinked file under the selected project, at most 12,000 bytes. The combined task limit is 16,000 characters. Never include secrets or source you cannot share.
+
+## Project files and terminal
+
+1. Select your project tab, then **Project files** beside the account indicator. **Explorer** lists supported sources and folders. Select a file or choose **New source** and enter a project-relative name such as `rtl/counter.sv` in an existing folder.
+2. Edit Verilog, SystemVerilog, VHDL, Python or another supported text file. **Ctrl+F** searches and **Ctrl+S** opens **Review save**. **Reload** asks before discarding a draft. Unsaved drafts live in memory.
+3. Compare both full versions. Color marks the changed span. Choose **Reject** to back out or **Approve change** and **Save file** in the Windows prompt. A replacement overwrites the whole file. Keep backups. Reopen and review if another editor changed the source.
+4. To try agent suggestions, open a completed Demo in **Run history**. Select an Implementer reply in the timeline and choose **Review source**. Set the relative path and select **Preview change**. You can also open **Project files → Run proposals**. Check the label and event number. For Counter lab run #5 the corrected source is reply #19. Earlier revisions intentionally contain bugs.
+5. In the bottom panel select [PowerShell](#interactive-powershell) for your own commands. [Read-only](#read-only-powershell) keeps the five reviewed operations for saved project files and agent suggestions. Use **Terminal** at the top right to show or hide the panel.
+
+### Interactive PowerShell
+
+1. Open **Project files**. Click **PowerShell** next to **Read-only** at the bottom. Finish any active agent workflow first.
+2. Check the starting folder in the Windows dialog and click **Start PowerShell**. Each session requires this confirmation. Commands run with your Windows permissions and can change files outside the project. Only paste commands you trust.
+3. Click inside the prompt, type a command such as `Get-Date`, then press **Enter**. You can change directories, set variables and run installed tools. This is Windows PowerShell with profiles disabled. A tool must be installed and available on your PATH or invoked by its full path.
+4. Use **Expand terminal** for more room. Switching to **Read-only** or hiding the panel keeps the session running. **Clear** clears the screen. Use `exit` or **End session** to close it. Leaving **Project files** ends the session after confirmation.
+
+Studio keeps the terminal stream out of saved run reports and agent prompts. Programs and PowerShell can keep their own history. Studio never sends an agent suggestion to the interactive prompt. Agent-proposed commands open in the reviewed, read-only tab. If you change a file from PowerShell, refresh Explorer and reload the file after preserving any unsaved draft.
+
+### Column editing
+
+In the source editor, hold **Alt** and drag with the left mouse button. To insert before two aligned ports, start just before `input` on line 3, then drag straight down to just before `output` on line 4. Release the mouse and Alt. The status bar shows **Column edit** and the number of lines. Type `hi` once to insert it on both lines. This is an editing example and would change the SystemVerilog keywords. Undo the example before saving.
+
+Drag sideways as well to select a rectangle. Typing replaces that slice of each row. Backspace and Delete stay within each line. Paste a single line to repeat it, or paste one line per selected row. Press **Esc** or click normally to return to a single caret. **Ctrl+S** still opens the usual review.
+
+### Read-only PowerShell
+
+Choose a command from **Commands** or type it at **PS >**. With `popcount16.sv` open in Counter lab, try `Get-Content popcount16.sv`. Select **Review command**, **Approve command**, then **Run command** in the Windows prompt. The output is based on the last saved file, so a draft edit will not appear. **Exit 0** means the operation succeeded.
+
+| Command example | Output |
+| --- | --- |
+| `Get-Location` | Project directory |
+| `Get-ChildItem rtl` | Supported files and folders. Omit the folder for the project root. |
+| `Get-FileHash popcount16.sv` | SHA-256 of the saved bytes |
+| `Get-Content popcount16.sv` | Redacted text preview |
+| `Measure-Object popcount16.sv` | Lines, words and characters in normalized text |
+
+The **Read-only** tab accepts only those five forms. Studio supplies validated project snapshots to a fixed script. Arbitrary programs, pipes, scripts, redirection and writes are blocked. Output stays local and is limited to 32,000 characters per operation. Commands have a 15-second deadline. Closing Project files clears displayed output. No edited files or terminal output go to agents automatically.
+
+The editor accepts UTF-8 up to 512 KiB with consistent LF or CRLF endings. It preserves the byte-order mark and line endings. Basic highlighting covers files up to 80,000 characters. Use ordinary relative names without dot-prefixed components, links or traversal. Reviews expire after ten minutes. Finish active runs before accepting changes. The local `workspace.jsonl` records decisions, operation types, hashes and proposal references separately from run reports. It excludes file contents and terminal output.
+
+## Try the popcount16 workflow
+
+1. Open **Configure → Project & task**. Find **Verification** between the project folder and **Task**. Open the dropdown showing **Text review only** and select **RTLgym · popcount16**. Studio preserves the original task. Select **Text review only** again to restore it.
+2. Under **Demo and Pilot starting design**, choose **Rare input**. Set **Correction retries** to 1. For an automatic Demo, clear **Approve every handoff**. Click **Save workflow**, then **Demo → Run demo**. This uses no Docker or ChatGPT allowance.
+3. Scroll up in **Timeline** and select the first **Grade** event. The simulated checks illustrate a design that passes sampled tests but returns 12 instead of 13 at `0xBEEF`. The second proposal corrects the defect. Select **RTLgym · Latest** to inspect the replacement, or open **Report** to compare both revisions.
+4. Check the **DEMO · SIMULATED** badge. In [Counter lab run #5](PROGRESS.md#counter-lab-run-5), the latest grade was #21, the Manager replied at #36 and the workflow completed at #37. Event numbers can change with approvals or additional agents. To see actual measurements, [set up the worker](#set-up-real-rtlgym-checks) and choose **Pilot**.
+
+| Mode | Roles | RTLgym checks | Plan usage |
+| --- | --- | --- | --- |
+| Demo | Scripted | Simulated and labeled | None |
+| Pilot | Scripted, with selected RTLgym fixture | Local Linux worker | None |
+| Live | Codex via the authorized ChatGPT plan | Local Linux worker when the benchmark is selected | Requires native confirmation on every start or resume |
+
+**Pilot** appears only for the benchmark. Starting designs apply to Demo and Pilot. Live asks Codex for the implementation. Studio records a digest of the public proposal, the exact extracted SystemVerilog, its SHA-256, diagnostics and check results. A failed check can send the evidence back to the Implementer under the shared correction budget. The final Manager handoff includes the accepted result. Read the Grade event for measured evidence. A model summary is a separate public reply.
+
+### Set up real RTLgym checks
+
+**If you see “RTLgym unavailable”**, the local worker could not start. Check the [Docker CLI location](ARCHITECTURE.md#rtlgym-worker-on-windows), then the Linux engine and worker image. A saved warning such as the one in [Pilot #9](PROGRESS.md#counter-lab-pilot-9) describes the last attempt. Installing Docker does not automatically retry it. **Plan authorized** refers to ChatGPT access. Reconnecting will not start Docker. Demo still works with simulated grades.
+
+**Docker agreement** means the [Docker Subscription Service Agreement](https://www.docker.com/legal/docker-subscription-service-agreement/), the terms for using Docker Desktop. Docker lists personal use as free in its [licensing summary](https://docs.docker.com/subscription-billing/desktop-license/). Review the terms yourself. Docker Desktop requires acceptance before it runs. Studio cannot accept them for you.
+
+1. Complete [Docker Desktop installation for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) in a standard location. A downloaded installer alone does not provide the Docker CLI. Open Docker Desktop and, if you agree to its terms, continue with **Linux containers**.
+   If **Welcome to Docker** offers **Skip**, you can continue without signing in. This screen is separate from the license agreement.
+2. Wait for the engine to start. In a new PowerShell window, run `docker --host npipe:////./pipe/docker_engine info`. Look for `OSType: linux` under **Server**. If the client is missing, check the [locations Studio uses](ARCHITECTURE.md#rtlgym-worker-on-windows). If the server is unreachable, check Docker Desktop's startup status.
+3. Use the Studio **source folder** with dependencies installed, Python 3.11 or newer and the reviewed [RTLgym checkout](https://github.com/iiamramiin/rtlgym/tree/4e714b7744acf2e09e7e3b69ae200e15e5252ef1) in a sibling folder named `rtlgym`. Double-click `Setup-RTLgym.cmd`. It checks the source files, builds `rynitive-rtlgym:0.3.0-1` and tests three designs and a correction workflow. The build downloads Ubuntu packages, cocotb and the pinned sv2v release. Grading runs offline.
+4. Wait for **Worker checks passed**. The good loop must pass, the width bug must fail simulation at `0xFFFF`, and the rare-input design must pass simulation and fail formal comparison at `0xBEEF`. The correction must then pass and the saved report must match.
+5. To continue a paused Pilot, select it in history and click **Resume**. The highlighted **Demo** button sets the mode for a new run. **Resume** keeps the saved mode. To start a new benchmark, select **Pilot** and then **Run pilot**.
+
+In [Counter lab Pilot #9](PROGRESS.md#pilot-9-results), **Preflight** #6 confirmed the worker was ready. Select **Grade** #18 in the timeline to see the original mismatch and **Grade** #26 to see the corrected proof. The earlier pauses remain in the history even after success.
+
+For manual setup, run these commands in the source directory instead of the setup script. If the checkout lives elsewhere, replace the build command with `python -B worker\build.py --source "E:\path\to\rtlgym"`. The portable folder includes the builder but does not include the source setup script or acceptance runner.
+
+```powershell
+npm.cmd run test:bridge
+npm.cmd run build:rtl
+npm.cmd run test:rtl
+```
+
+The worker has no project mounts, host credentials or network access. It receives the public Implementer reply on stdin in a disposable container. The reviewed task, reference RTL and testbench are built into the image. Preflight runs before the first Pilot or benchmark Live handoff. A missing worker, timeout, inconclusive result or skipped proof pauses the run. Fix the cause and select **Resume**. A pending check reuses the saved proposal. No correction is charged for an infrastructure problem. A preflight has a 30-second deadline. Grading uses the shorter of the configured turn limit and five minutes. Docker never pulls a missing image at run time.
+
+## Plus-only live use
+
+**Before any live run, verify you have selected your personal ChatGPT Plus account and turned off credit use for apps in [ChatGPT Settings → Usage](https://chatgpt.com/settings/usage). If you cannot verify this, stay in Demo.** Set a conservative app limit there. Plus shares usage across apps. OpenAI can draw on credits if you allow it. The documented grant proves scope, and the app cannot independently verify the subscription tier, balance, or credit preference. A local confirmation cannot override an account setting.
+
+1. Click **Continue with ChatGPT** and confirm the native prompt. The default browser opens OpenAI authorization. Sign in, confirm the correct account and workspace, and allow ChatGPT plan usage. Return to the app after the loopback callback. A firewall must permit a temporary listener on 127.0.0.1. The attempt expires after three minutes.
+2. Check for **Plan authorized**. This confirms saved OAuth permission only. If consent is declined, unavailable, or incomplete, stop and resolve the displayed error. The app keeps a single registration bound to one identity and workspace. **Reconnect** uses the same registration. Sign out stops local access and attempts remote session revocation. If revocation is unconfirmed, disconnect Rynitive Studio in ChatGPT Settings.
+3. Check app credit settings after registration. Choose **Live → Run live**, review the data disclosure, then confirm only if the settings are correct. This is also required on live resume. The next-run switch resets to Demo on launch. The badge on the graph identifies the actual selected run independently.
+4. The default model is gpt-6.1-sol, an example from the official App Server documentation. You can change the model slug in **Configure** if your plan offers another supported GPT model. A catalog entry does not establish eligibility. Only a completed turn verifies access.
+5. On an authorization, scope, model, policy or limit error, the run stops. There is no API key setting, credit purchase, fallback, limit bypass or automatic resubmission of a failed turn. For a usage or availability error, check Usage and wait for availability. Do not retry sign-in to clear a usage limit. Cancellation cannot undo allowance already consumed.
+
+### Check one saved Live reply
+
+Choose **Live → Check Live recovery** only when you intend to use one included Manager turn. Confirm Plus and disabled credits. Studio sends a fixed request for READY without project source or specialists. It pauses after completion before committing the reply. Close and reopen Studio, select the paused Live check and **Resume**. Confirm again. Studio retrieves the existing history and verifies the reply digest. A mismatch or ambiguous history stops the check. Resume sends no second turn. This tests a completed answer after an interruption in local processing. An interrupted server turn may still fail or remain pending.
+
+Hover over **Plan authorized** to see the last recorded successful renewal, if one occurred in this version. Studio renews near expiry during a Live operation. Reopening the app alone does not force rotation.
+
+### Small authorized live smoke test
+
+Use **Text review only** with no private files. Set **Correction retries** to 0 and **Approve every handoff** on. Replace the task with this short prompt.
+
+> Propose one SystemVerilog continuous assignment for a two-input XOR named y with inputs a and b. Review the assignment and list four expected truth-table rows. Keep each answer under 80 words.
+
+Choose Live, confirm the setting above, inspect the first prompt and approve. For a one-turn check, wait for the manager reply and cancel at the next approval. For the full acceptance test, approve the implementer, reviewer, tester and manager summary in order. A successful path consumes five turns. The review protocol requires the first line to be exactly PASS or REVISE. Unexpected output stops the workflow.
+
+Verify the following before treating live integration as proven.
+
+- The manager reply has a Codex source and its own thread and turn IDs. The implementer handoff includes that reply. The reviewer receives the implementation. The tester receives the implementation and review. The final manager turn resumes the manager thread.
+- The graph, event log and Markdown report share the same event numbers, routes, public messages and times. The report contains the XOR proposal and expected truth table. This is a text verification exercise. No simulator executes.
+- If an error occurs, inspect its public reason. Do not provide tokens, authorization URLs, raw server traces or confidential source when reporting a problem.
+
+## Graph and workflow
+
+Before launch, dashed lines show prerequisites. During a run, arrows show app handoffs, public replies, commentary, submissions and grade events. Purple marks outgoing requests and green marks responses. The local node groups You and Rynitive Studio. Sender and recipient describe the app's routing. Each reply reaches the Manager through the workflow. The final summary prompt includes the collected results.
+
+- Click a timestamp, arrow, event or agent. Each route groups repeated events and displays its latest timestamp and count. Selecting an older message in the log displays its timestamp on the map. The inspector provides exact UTC times, inputs and available thread, turn and result references. The log displays local time. Streaming text is provisional and excluded from durable history until a public item or reply is accepted.
+- **Timeline** shows milestones and messages. **Event log** includes lifecycle details. **Report** regenerates the selected Markdown file and reveals it in Explorer. The run picker reopens historical configuration snapshots. Choose **New workflow** for current project settings.
+- The manager plans first and summarizes last. A stable topological order serializes ready roles. Every specialist needs a path from the manager. Implementation must precede review, which precedes testing. Invalid dependencies are rejected. A REVISE response sends the correction back to the implementer and replays the ordered suffix from that step. A correction can repeat custom specialists in that suffix. The budget is 0–3 corrections. There are no automatic transport retries in the controller.
+- Each turn has a 1–120 minute deadline, default 30. Setup RPCs have a separate 30-second deadline. **Cancel** requests interruption when a turn ID is known and stops the workflow. Paused and approval states require deliberate action. A finished, cancelled or failed run is terminal. Launching another run starts a new history and new threads.
+
+## Recovery and storage
+
+The Windows data root is `%APPDATA%\Rynitive Studio`. Protect this directory with your Windows account and avoid synced or shared storage. There is no automatic history deletion.
+
+| Location | Contents |
+| --- | --- |
+| session.enc | Identity binding, host ID, registration and rotating OAuth credentials encrypted by Electron safeStorage on Windows. No plaintext fallback. |
+| records/projects.json | Project definitions, paths, prompts and any imported text. |
+| records/*.jsonl | One durable run per file. Each line commits public event and controller state together. |
+| records/*.md | Regenerated report for each run, including failed and cancelled attempts. |
+| threads/ | Dedicated per-project Codex homes, empty working directories and Codex-managed local thread history used for resume. |
+
+Project text, reports and journals are plaintext. The app filters common credential forms and excludes reasoning, raw RPC and diagnostic output, but filtering cannot catch arbitrary secrets. Codex maintains its own thread files. Treat all local data as sensitive. The live provider receives task text, prompts and handoffs. The renderer has no direct network access.
+
+To exercise recovery without plan usage, use Demo with **Approve every handoff** enabled. Approve the Manager, close the app at the next approval, and reopen it. The newest unfinished run is selected first. Click **Resume**, inspect the pending handoff and approve it. During an active step, the pause icon requests a stop after that step completes. Restart and select **Resume** again. On the four-role counter example, a complete run has five handoffs, five accepted turns and five replies.
+
+A crash during a running step creates a paused record on launch. Studio reuses the saved prompt, pending IDs and approval. An unfinished simulated response can be regenerated without recording a second dispatch. For Live, the same account registration and renewed consent are required. The controller resumes the original thread and reads full paginated history via `thread/turns/list`. Only one matching completed turn with a public answer advances. An in-progress turn remains paused. Missing, ambiguous or interrupted history stops without replay. An unreadable protected session locks Live. Preserve the original data folder for recovery. A torn last journal line is backed up before truncation to the last committed newline.
+
+## Development from source
+
+Keep the bundled `vendor` directory with the source. It contains the terminal runtime and license files. Use Windows x64, Node.js 24.16 or later in the 24.x line with npm 11, internet access for dependencies and a local writable checkout. Use a short folder path. From the extracted source directory in PowerShell run the following.
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd start
+```
+
+The first Electron start can download its runtime from the official release distribution. The installed platform-specific Codex package supplies the executable. Do not set an API key. For automated validation run the following from the same folder.
+
+```powershell
+npm.cmd test
+npm.cmd run test:protocol
+npm.cmd run test:ui
+npm.cmd run test:native
+npm.cmd run package:win
+```
+
+- The test suite uses synthetic identity data, local HTTP callbacks, temporary stores and stdio fixtures. The protocol probe starts the pinned native CLI with a placeholder, initializes it and creates a read-only thread. It never sends turn/start or uses your saved login.
+- The UI test uses Microsoft Edge on Windows or the Chromium executable specified by QA_CHROMIUM. If Edge cannot start, set `$env:QA_CHROMIUM = 'C:\Program Files\Google\Chrome\Application\chrome.exe'` in PowerShell before running the UI test on a PC with Chrome at that path. It tests the production React bundle and intent handler using an isolated temporary profile and a native shell double. It never opens your account.
+- The Windows native test uses a temporary application profile and synthetic encrypted session. If Electron was installed with lifecycle scripts disabled, set `ELECTRON_WIN_ZIP` to the matching cached Windows x64 Electron ZIP. The test verifies the archive checksum. An Electron launch failure leaves native restart unverified.
+- Packaging creates `release\Rynitive Studio 0.3.0\Rynitive Studio.exe` with its runtime. Move any existing output directory first. Check the pinned dependencies and bundled license files. For reproducibility, use the lockfile and avoid substituting a global Codex binary.
+
+## Design limits
+
+Only one workflow runs at a time. Codex uses an isolated working directory with project-instruction loading, shell tools, automatic subagents, web search, hooks and plugins disabled. Elevated operations are denied. Manual approval covers each role prompt and each proposed benchmark submission. The optional worker grades only popcount16. The owner controls source changes and terminal actions. Interactive PowerShell is reserved for the owner. Concurrent agent edits, worktrees, integrated vendor tool workflows and Git UI remain outside this version. RTLgym remains a separate MIT-licensed project. See RTLGYM-LICENSE.txt for the distributed candidate fixtures.
+
+The app starts a fresh App Server process for each live step. It checks the token first, serializes renewal near expiry and resumes each existing role thread under the plan provider. If authorization expires during a turn, the run stops. There is no automatic payment or replay. Preview behavior can change. Consult [registration](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), [App Server configuration](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server), [preview limits](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations), [App Server RPC](https://developers.openai.com/codex/app-server/) and [ChatGPT app usage controls](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites).

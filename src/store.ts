@@ -1,0 +1,150 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { atomic, clean } from './safety.ts'
+import { type Entry, type Project, type Run, appName, id, order, settings, label } from './domain.ts'
+
+export function markdown(r: Run) {
+  const literal = (s: string) =>
+    s
+      .split('\n')
+      .map((l) => '    ' + l)
+      .join('\n')
+  return [
+    `# ${appName} execution report`,
+    '',
+    r.mode === 'pilot'
+      ? '**Local Pilot · scripted roles, real checks only when recorded by RTLgym**'
+      : r.mode === 'demo'
+        ? '**DEMO · simulated activity only**'
+        : '**Live mode · ChatGPT plan**',
+    '',
+    literal(
+      [
+        r.config.name,
+        r.started,
+        r.id,
+        r.status,
+        'Model: ' + (r.mode === 'live' ? r.config.model : 'scripted'),
+      ].join('\n'),
+    ),
+    '',
+    '## Task',
+    '',
+    literal(r.config.task),
+    '',
+    '## Transcript',
+    '',
+    'All times are UTC. Handoffs are assembled by the app. Reply destinations indicate routing. ' +
+      (r.config.verification && r.mode !== 'demo'
+        ? 'Only RTLgym grade events record local measurements.'
+        : 'No shell or simulator execution.'),
+    '',
+    ...r.events.flatMap((e) => [
+      '### ' + e.seq + ' · ' + e.type + ' · ' + e.time,
+      '',
+      literal(
+        [
+          label(r.config, e.from) + ' → ' + label(r.config, e.to),
+          e.source + ' / ' + e.status + ' / ' + e.agent + ' ' + e.state,
+          e.thread && 'Thread ' + e.thread,
+          e.turn && 'Turn ' + e.turn,
+          e.refs?.length && 'Inputs ' + e.refs.join(', '),
+          e.artifact,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      ),
+      '',
+      literal(e.text),
+      '',
+      ...(e.grade ? ['Extracted candidate · ' + e.grade.codeHash, '', literal(e.grade.code), ''] : []),
+    ]),
+  ].join('\n')
+}
+
+export class Store {
+  projects: Project[] = []
+  runs: Run[] = []
+  warning = ''
+  constructor(readonly dir: string) {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+    const f = path.join(dir, 'projects.json')
+    if (fs.existsSync(f)) {
+      this.projects = JSON.parse(fs.readFileSync(f, 'utf8'))
+      for (const p of this.projects) {
+        id.parse(p.id)
+        order(settings.parse(p.config))
+      }
+    }
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl'))) {
+      const fileId = id.parse(file.slice(0, -6))
+      const full = path.join(dir, file),
+        data = fs.readFileSync(full)
+      const end = data.lastIndexOf(10) + 1
+      if (end !== data.length) {
+        fs.copyFileSync(full, full + '.torn-' + Date.now())
+        fs.truncateSync(full, end)
+        this.warning = 'Recovered an incomplete journal write. Review the last event before resuming.'
+      }
+      if (!end) continue
+      const events: Entry[] = []
+      let last
+      for (const line of data
+        .subarray(0, end - 1)
+        .toString()
+        .split('\n')) {
+        const { state, event, config } = JSON.parse(line)
+        if (state.id !== fileId || event.seq !== events.length + 1)
+          throw Error('Run history failed integrity checks.')
+        events.push(event)
+        last = { ...state, config: config ?? last?.config, events } as Run
+      }
+      if (last) {
+        order(settings.parse(last.config))
+        this.runs.push(last)
+        this.report(last)
+      }
+    }
+    this.runs.sort((a, b) => b.started.localeCompare(a.started))
+  }
+  save(p: Project) {
+    id.parse(p.id)
+    p = { ...p, config: settings.parse(clean(p.config)) }
+    order(p.config)
+    const i = this.projects.findIndex((x) => x.id === p.id)
+    const list = [...this.projects]
+    list[i === -1 ? list.length : i] = p
+    atomic(path.join(this.dir, 'projects.json'), JSON.stringify(list, null, 2))
+    this.projects = list
+  }
+  file(r: Run, extension: string) {
+    return path.join(this.dir, id.parse(r.id) + extension)
+  }
+  report(r: Run) {
+    try {
+      atomic(this.file(r, '.md'), markdown(r))
+    } catch {
+      this.warning =
+        'Cannot update Markdown report. Check disk space and permissions, then reopen the report.'
+    }
+  }
+  append(
+    r: Run,
+    entry: Omit<Entry, 'seq' | 'time' | 'status'>,
+    patch: Partial<Omit<Run, 'events' | 'config' | 'id' | 'project' | 'mode'>> = {},
+  ) {
+    const { events, config, ...state } = { ...r, ...patch }
+    const event: Entry = clean({
+      ...entry,
+      seq: events.length + 1,
+      time: new Date().toISOString(),
+      status: state.status,
+    })
+    const frame = { state, event, config: events.length ? undefined : config }
+    fs.appendFileSync(this.file(r, '.jsonl'), JSON.stringify(frame) + '\n', { mode: 0o600, flush: true })
+    Object.assign(r, state)
+    if (!events.length) this.runs.unshift(r)
+    events.push(event)
+    this.report(r)
+  }
+}
