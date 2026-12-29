@@ -35,6 +35,26 @@ try {
   assert.equal(paused.verdict, 'failed')
   assert.equal(paused.checks.simulation.status, 'failed')
   assert.equal(paused.checks.formal.status, 'failed')
+  const lateBug = blinker
+    .replace(/\bled\b/g, 'led_i')
+    .replace('output logic led_i', 'output logic led')
+    .replace(
+      '    localparam',
+      `    logic led_i;
+    logic [12:0] age;
+    always_ff @(posedge clk) begin
+        if (!rst_n) age <= 0;
+        else age <= age + 1'b1;
+    end
+    assign led = led_i ^ (age >= 13'd4000);
+    localparam`,
+    )
+  const late = await led(lateBug)
+  assert.equal(late.verdict, 'failed')
+  assert.equal(late.checks.simulation.status, 'failed')
+  assert.match(late.checks.simulation.detail, /varied_enable/)
+  assert.equal(late.checks.formal.status, 'passed')
+  console.log('PASS LED simulation caught inversion after 4000 clocks beyond the formal bound')
   const weak = await led(
     blinker,
     blinkBench.replace('if (a !==', 'if (0 && (a !==').replace(' / 4) % 2)', ' / 4) % 2))'),

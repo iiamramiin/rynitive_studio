@@ -1,12 +1,16 @@
 """Test against the pinned local evaluator, without running untrusted HDL on the host."""
+import asyncio
 import json
+import random
+import runpy
 import os
 import subprocess
 from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from build import prepare, DEFAULT, HERE
 
@@ -44,6 +48,40 @@ def result(code, **changes):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_varied_enable_detects_inversion_after_4000_clocks(self):
+        # Exercise the actual stimulus and assertions without an HDL simulator.
+        dut = SimpleNamespace(clk=None, rst_n=SimpleNamespace(), enable=SimpleNamespace(),
+                              led=SimpleNamespace())
+        samples = []
+        age = phase = 0
+
+        async def rising_edge(clk):
+            nonlocal age, phase
+            reset_n, enable = dut.rst_n.value, dut.enable.value
+            samples.append((reset_n, enable))
+            age = age + 1 if reset_n else 0
+            phase = (phase + enable) % 8 if reset_n else 0
+            dut.led.value = int(phase >= 4) ^ int(invert and age >= 4000)
+
+        async def settle(*args):
+            pass
+
+        triggers = SimpleNamespace(RisingEdge=rising_edge, FallingEdge=settle, ReadOnly=settle)
+        with patch.dict(sys.modules, {"cocotb": SimpleNamespace(test=lambda: lambda f: f),
+                                      "cocotb.clock": SimpleNamespace(Clock=Mock()),
+                                      "cocotb.triggers": triggers}):
+            varied = runpy.run_path(str(led.test_path))["varied_enable"]
+        invert = True
+        with self.assertRaisesRegex(AssertionError, "led=.*expected"):
+            asyncio.run(varied(dut))
+        self.assertEqual(age, 4000)
+        invert = False
+        samples.clear()
+        asyncio.run(varied(dut))
+        rng = random.Random(712)
+        self.assertEqual(samples[1:161], [(int(rng.randrange(16) != 0), rng.randrange(2)) for _ in range(160)])
+        self.assertGreaterEqual(age, 4096)
+
     def test_every_grade_identifies_the_evaluator_even_on_static_failure(self):
         from rtlgym import evaluator
         for candidate in (task, led, None):

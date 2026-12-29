@@ -40,4 +40,8 @@ async def pause_resume_reset(dut):
 @cocotb.test()
 async def varied_enable(dut):
     rng = random.Random(712)
-    await exercise(dut, [(int(rng.randrange(16) != 0), rng.randrange(2)) for _ in range(160)])
+    inputs = [(int(rng.randrange(16) != 0), rng.randrange(2)) for _ in range(160)]
+    # Preserve the original prefix, then check a long run without another reset.
+    inputs.append((0, 0))
+    inputs.extend((1, rng.randrange(2)) for _ in range(4096))
+    await exercise(dut, inputs)
