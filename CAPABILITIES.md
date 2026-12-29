@@ -11,6 +11,10 @@ These results cover the current source changes. They do not certify an existing 
 | Capability | Status | Scope |
 | --- | --- | --- |
 | [New projects](README.md#create-led-blinker-with-agents) | ✅ Checked | Chrome exercised the folder picker with a simulated dialog, saved workflow settings and displayed the selected task. |
+| [Verification and Example Projects](README.md#choose-a-task-and-verification-mode) | ✅ Checked | Chrome covered both verification modes, both examples, restoring the original task and reopening saved settings. |
+| Saved project compatibility | ✅ Checked | The 0.4.0 project loader read and re-saved all four configurations in a temporary profile. The updated loader recovered the individual model settings. |
+| [Individual agent models](README.md#plus-only-live-use) | ✅ Checked | Chrome covered saving and resetting overrides. An offline test server checked new and resumed threads, specialists and the Manager's summary. Live model access remains unverified. |
+| Spelling suggestions | 🟡 Partial | A simulated Electron menu tested replacement and missing suggestions. The installed Windows dictionary still needs a native check. |
 | Demo and agent coordination | ✅ Checked | Scripted roles passed replies in dependency order. Demo grades are simulated. |
 | Graph, timeline and reports | ✅ Checked | Chrome exercised route selection, the Inspector, the event log, saved reports and project isolation. |
 | [Project files](README.md#project-files-and-terminal) | ✅ Checked | The editor and Explorer opened sources. Tests exercised review, rejection, approval and creation of both files from a paired proposal. |

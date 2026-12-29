@@ -196,6 +196,37 @@ try {
   assert.equal(await page.locator('.node').count(), 5)
   assert.equal(await page.locator('.react-flow__edge').count(), 4)
   await snap('idle')
+  const verification = page.getByLabel('Verification', { exact: true })
+  const examples = page.getByLabel('Example Projects', { exact: true })
+  const taskField = page.getByRole('textbox', { name: 'Task', exact: true })
+  await button('Configure').click()
+  assert.deepEqual(await verification.locator('option').allTextContents(), [
+    'Text review only',
+    'RTLGym verification',
+  ])
+  assert.deepEqual(await examples.locator('option').allTextContents(), [
+    'My own task',
+    'Popcount16',
+    'LED Blinker',
+  ])
+  assert.equal(await taskField.evaluate((el) => el.spellcheck), true)
+  const ownTask = 'Design a single precision floating point multiplier.'
+  await taskField.fill(ownTask)
+  await snap('own-task')
+  await examples.selectOption('popcount16')
+  assert.equal(await verification.inputValue(), 'rtlgym')
+  assert.equal(await page.getByLabel('Fixed benchmark task').isEditable(), false)
+  await examples.selectOption('led_blinker')
+  await page.getByLabel('Start Demo or Pilot with a pause bug').check()
+  await examples.selectOption('')
+  assert.equal(await verification.inputValue(), 'rtlgym')
+  assert.equal(await taskField.inputValue(), ownTask)
+  await examples.selectOption('led_blinker')
+  await verification.selectOption('')
+  assert.equal(await examples.inputValue(), '')
+  assert.equal(await taskField.inputValue(), ownTask)
+  await button('Close settings').click()
+  console.log('PASS · two verification choices, example selection and original task restoration')
   await button('Run demo').click()
   await page.locator('.node.running').first().waitFor()
   await page.locator('.entry.completed').waitFor({ timeout: 16000 })
@@ -507,8 +538,7 @@ try {
   await snap('small')
   await button('UART').click()
   await button('Configure').click()
-  await page.getByLabel('Verification', { exact: true }).selectOption('popcount16')
-  assert.equal(await page.locator('option[value="popcount16"]').textContent(), 'RTLGym · popcount16')
+  await examples.selectOption('popcount16')
   await page.getByLabel('Demo and Pilot starting design').selectOption('escape_rare_input')
   await snap('settings')
   await button('Save workflow').click()
@@ -561,6 +591,11 @@ try {
   await page.locator('.entry.completed').waitFor()
   assert.equal((await state()).current.id, benchmark.id)
   assert.equal(await page.locator('.switch .active').innerText(), 'Demo')
+  await button('Configure').click()
+  assert.equal(await verification.inputValue(), 'rtlgym')
+  assert.equal(await examples.inputValue(), 'popcount16')
+  assert.equal(await page.getByLabel('Demo and Pilot starting design').inputValue(), 'escape_rare_input')
+  await button('Close settings').click()
   // The test double exposes neither a live registration nor permission to
   // invoke an installed Docker daemon. A preflight failure must be actionable.
   if (
@@ -649,14 +684,31 @@ try {
   await button('Choose folder').click()
   await button('Blinker Lab').waitFor()
   assert.equal((await state()).current, undefined)
-  const selector = page.getByLabel('Verification', { exact: true })
-  assert.equal(await selector.inputValue(), '')
-  await selector.selectOption('custom')
+  assert.equal(await verification.inputValue(), '')
+  await taskField.fill(ownTask)
+  await verification.selectOption('rtlgym')
   await page.getByText(/Describe the ports/).waitFor()
-  await selector.selectOption('led_blinker')
+  await button('Save workflow').click()
+  await button('Select Live').waitFor()
+  assert.equal(await button('Pilot').count(), 0)
+  assert.equal(
+    (await state()).projects.find((p) => p.folder === fs.realpathSync.native(blinkerFolder)).config
+      .verification,
+    'custom',
+  )
+  await button('Configure').click()
+  assert.equal(await verification.inputValue(), 'rtlgym')
+  assert.equal(await examples.inputValue(), '')
+  assert.equal(await taskField.inputValue(), ownTask)
+  await examples.selectOption('led_blinker')
   await button('Save workflow').click()
   await button('Save workflow').waitFor({ state: 'hidden' })
   assert.match(await page.locator('.inspector').innerText(), /Create a SystemVerilog LED blinker/)
+  await button('Configure').click()
+  assert.equal(await examples.inputValue(), 'led_blinker')
+  await verification.selectOption('')
+  assert.equal(await taskField.inputValue(), ownTask)
+  await button('Close settings').click()
   await button('Live').click()
   await button('Run live').waitFor()
   assert.equal(await button('Check Live recovery').count(), 0)

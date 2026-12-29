@@ -228,7 +228,7 @@ export class Workflow {
     if (p.config.verification === 'custom' && mode !== 'live')
       throw new Stop('Custom verification requires Live agents. Use the LED blinker for Demo or Pilot.')
     if (mode === 'pilot' && !p.config.verification)
-      throw new Stop('Select RTLGym in Configure before running the local Pilot.')
+      throw new Stop('Choose Popcount16 or LED Blinker under Configure → Example Projects to run a Pilot.')
     if (mode === 'live' && !binding) throw new Stop('Sign in and confirm plan access first.')
     const r: Run = {
       id: randomUUID(),

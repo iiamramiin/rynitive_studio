@@ -88,6 +88,18 @@ export function markdown(r: Run) {
   ].join('\n')
 }
 
+// 0.4.0 validates project.config strictly at startup. Keep optional overrides
+// beside it in the project list. Run journals retain the exact model snapshot.
+type SavedProject = Project & { agentModels?: Record<string, string> }
+function projectForDisk(p: Project): SavedProject {
+  const agentModels: Record<string, string> = {}
+  const agents = p.config.agents.map(({ model, ...agent }) => {
+    if (model) agentModels[agent.id] = model
+    return agent
+  })
+  return Object.keys(agentModels).length ? { ...p, config: { ...p.config, agents }, agentModels } : p
+}
+
 export class Store {
   projects: Project[] = []
   runs: Run[] = []
@@ -96,11 +108,18 @@ export class Store {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
     const f = path.join(dir, 'projects.json')
     if (fs.existsSync(f)) {
-      this.projects = JSON.parse(fs.readFileSync(f, 'utf8'))
-      for (const p of this.projects) {
+      const saved: SavedProject[] = JSON.parse(fs.readFileSync(f, 'utf8'))
+      this.projects = saved.map(({ agentModels, ...p }) => {
         id.parse(p.id)
+        if (agentModels !== undefined) {
+          if (!agentModels || typeof agentModels !== 'object' || Array.isArray(agentModels))
+            throw Error('Invalid project model settings.')
+          for (const agent of p.config.agents)
+            if (Object.hasOwn(agentModels, agent.id)) agent.model = agentModels[agent.id]
+        }
         order(settings.parse(p.config))
-      }
+        return p
+      })
     }
     const skipped: string[] = []
     for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl'))) {
@@ -160,7 +179,7 @@ export class Store {
     const i = this.projects.findIndex((x) => x.id === p.id)
     const list = [...this.projects]
     list[i === -1 ? list.length : i] = p
-    atomic(path.join(this.dir, 'projects.json'), JSON.stringify(list, null, 2))
+    atomic(path.join(this.dir, 'projects.json'), JSON.stringify(list.map(projectForDisk), null, 2))
     this.projects = list
   }
   file(r: Run, extension: string) {

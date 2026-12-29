@@ -171,22 +171,39 @@ export function Settings({
                   <input maxLength={48} value={c.name} onChange={(e) => update({ name: e.target.value })} />
                 </label>
                 <small>{project.folder}</small>
-                <label>
-                  Verification
-                  <select
-                    aria-label="Verification"
-                    className="verify-select"
-                    value={c.verification ?? ''}
-                    onChange={(e) =>
-                      update({ verification: (e.target.value || undefined) as Config['verification'] })
-                    }
-                  >
-                    <option value="">Text review only</option>
-                    <option value="popcount16">RTLGym · popcount16</option>
-                    <option value="led_blinker">RTLGym · LED blinker</option>
-                    <option value="custom">RTLGym tools · Custom RTL + testbench</option>
-                  </select>
-                </label>
+                <div className="verification-fields">
+                  <label>
+                    Verification
+                    <select
+                      aria-label="Verification"
+                      className="verify-select"
+                      value={c.verification ? 'rtlgym' : ''}
+                      onChange={(e) =>
+                        update({ verification: e.target.value ? (c.verification ?? 'custom') : undefined })
+                      }
+                    >
+                      <option value="">Text review only</option>
+                      <option value="rtlgym">RTLGym verification</option>
+                    </select>
+                  </label>
+                  <label>
+                    Example Projects
+                    <select
+                      aria-label="Example Projects"
+                      className="verify-select"
+                      value={fixed ? c.verification : ''}
+                      onChange={(e) => {
+                        const value = e.target.value
+                        if (value === 'popcount16' || value === 'led_blinker') update({ verification: value })
+                        else if (fixed) update({ verification: 'custom' })
+                      }}
+                    >
+                      <option value="">My own task</option>
+                      <option value="popcount16">Popcount16</option>
+                      <option value="led_blinker">LED Blinker</option>
+                    </select>
+                  </label>
+                </div>
                 {c.verification === 'led_blinker' && (
                   <>
                     <label>
@@ -206,7 +223,7 @@ export function Settings({
                 )}
                 {c.verification === 'custom' && (
                   <p>
-                    Describe the ports and behavior of project_top below. Live agents write the RTL and
+                    Live only. Describe the ports and behavior of project_top below. Agents write the RTL and
                     tb_project_top. The isolated worker compiles, lints, synthesizes and runs the testbench.
                     No independent reference or formal proof.
                   </p>
@@ -259,7 +276,7 @@ export function Settings({
                 )}
                 <p>
                   {fixed
-                    ? 'Your original task is preserved. Select text review to restore it. Live sends the benchmark, role prompts, replies and public diagnostics to OpenAI.'
+                    ? 'Select My own task to restore your text. Live sends the benchmark, role prompts, replies and public diagnostics to OpenAI.'
                     : c.verification === 'custom'
                       ? 'Live sends this task, appended source, replies and diagnostics to OpenAI. Review for secrets.'
                       : 'Live sends this text to OpenAI. Review it for secrets. Demo uses the counter example.'}

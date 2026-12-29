@@ -24,6 +24,27 @@ async function done(w: Workflow) {
   for (let i = 0; i < 250 && w.busy; i++) await wait(5)
   assert(!w.busy)
 }
+test('saved project settings stay readable by 0.4.0 when an agent overrides its model', (t) => {
+  const { p, store } = make(t)
+  const file = path.join(store.dir, 'projects.json')
+  const read = () => JSON.parse(fs.readFileSync(file, 'utf8'))[0]
+  for (const verification of [undefined, 'custom', 'popcount16', 'led_blinker'] as const) {
+    const original = { ...p, config: { ...p.config, verification } }
+    fs.writeFileSync(file, JSON.stringify([original]))
+    const legacy = read()
+    const project = new Store(store.dir).projects[0]
+    assert.deepEqual(project, legacy)
+    project.config.agents[0].model = 'gpt-planning'
+    store.save(project)
+    // The packaged app strictly validates every key in config and each agent.
+    assert.deepEqual(read().config, legacy.config)
+    const reopened = new Store(store.dir).projects[0]
+    assert.deepEqual(reopened, project)
+    delete reopened.config.agents[0].model
+    store.save(reopened)
+    assert.deepEqual(read(), legacy)
+  }
+})
 test('public reply is used verbatim, correlated and consistent across history and Markdown', async (t) => {
   const demo = new Demo(0),
     { wf, p, store } = make(t, {

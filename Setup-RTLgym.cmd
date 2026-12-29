@@ -15,8 +15,8 @@ python -B worker\build.py
 if "%ERRORLEVEL%"=="2" goto mismatch
 if errorlevel 1 goto failed
 node.exe --import tsx scripts\pilot.ts || goto failed
-echo Worker checks passed. In Studio choose Configure, Project and task, Verification,
-echo RTLGym LED blinker, Save workflow, then Pilot and Run pilot.
+echo Worker checks passed. In Studio choose Configure, Project and task, Example Projects,
+echo LED Blinker, Save workflow, then Pilot and Run pilot.
 pause
 exit /b 0
 :mismatch

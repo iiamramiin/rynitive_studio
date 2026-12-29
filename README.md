@@ -24,6 +24,20 @@ To relocate the application, close it and move the whole `release\Rynitive Studi
 
 Right-click an underlined word in an editable task or agent prompt to see spelling suggestions. Choose a suggestion to replace the word. Suggestions depend on the available dictionary. The source editor and terminal keep spellchecking off.
 
+## Choose a task and verification mode
+
+In **Configure → Project & task**, use **Verification** and **Example Projects** together.
+
+| To run | Verification | Example Projects |
+| --- | --- | --- |
+| A text review | Text review only | My own task |
+| Your own RTL and testbench workflow (Live only) | RTLGym verification | My own task |
+| A built-in example | RTLGym verification (selected automatically) | Popcount16 or LED Blinker |
+
+Choosing an example displays its fixed brief and keeps your own task text. Choose **My own task** to restore that text with RTLGym enabled, or **Text review only** to restore it without the worker. Click **Save workflow** to keep your choice. Existing projects reopen with their previous task and verification settings.
+
+The older 0.4.0 package can read the project list and uses the project default for every agent. It may skip newer runs with individual model settings. Open those runs in the updated app.
+
 ## Project files and terminal
 
 1. Select your project tab, then **Project files** beside the account indicator. **Explorer** lists supported sources and folders. Select a file or choose **New source** and enter a project-relative name such as `rtl/counter.sv` in an existing folder.
@@ -66,7 +80,7 @@ The editor accepts UTF-8 up to 512 KiB with consistent LF or CRLF endings. It pr
 ## Create LED Blinker with agents
 
 1. Click **+**, enter a project name and click **Choose folder**. Create or select a separate directory for the project. Click **Select Folder**. This opens the workflow settings without importing files.
-2. In **Project & task > Verification**, select **RTLGym · LED blinker** and click **Save workflow**. The fixed brief starts with the specification alone. The original text review and local files are preserved.
+2. Under **Project & task → Example Projects**, select **LED Blinker** and click **Save workflow**. The fixed brief starts with the specification alone. Studio preserves your task text and local files.
 3. For **Live** or **Pilot**, complete [worker setup](#set-up-real-rtlgym-checks) once for this worker version. Choose **Live > Run live** to have Codex create both files. Review the [plan requirements](#plus-only-live-use) and confirm the native prompt only if they are met. **Pilot** uses scripted files and the real worker. **Demo** simulates both.
 4. The Manager plans, the Implementer proposes `led_blinker.sv`, the Reviewer checks it and the Tester writes `tb_led_blinker.sv`. The worker checks both before the Manager summarizes. **Grade** shows both source hashes, grader version, independent tests and formal result. A failing design goes back to the Implementer. A weak test goes back to the Tester. The shared retry limit applies.
 5. Open **Project files → Run proposals**. Select a file and check its target. If Studio asks for a path, choose **Preview change** after entering it. Review the comparison, choose **Approve change** and confirm **Save file**. Repeat for the second file.
@@ -75,7 +89,7 @@ The simulation default is four enabled edges per toggle. The independent cocotb 
 
 ## Other custom projects
 
-Choose **RTLGym tools · Custom RTL + testbench** and describe ports, behavior and test cases in **Task**. This Live workflow expects one synthesizable `project_top` and a self-checking `tb_project_top`. The worker uses RTLGym checks and tool runners for Icarus, Verilator and Yosys. Success means the generated bench ran and the required tool checks passed. There is no independent reference or formal proof for custom tasks. Review the tests for coverage. The worker accepts SystemVerilog source in the role replies. It never loads project Python, shell commands or local test scripts. The report and source hashes refer to the original submission.
+Choose **My own task** under **Example Projects** and **RTLGym verification** under **Verification**. Describe ports, behavior and test cases in **Task**. This Live workflow expects one synthesizable `project_top` and a self-checking `tb_project_top`. The worker uses RTLGym checks and tool runners for Icarus, Verilator and Yosys. Success means the generated bench ran and the required tool checks passed. There is no independent reference or formal proof for custom tasks. Review the tests for coverage. The worker accepts SystemVerilog source in the role replies. It never loads project Python, shell commands or local test scripts. The report and source hashes refer to the original submission.
 
 ### Write the complete logic
 
@@ -90,7 +104,7 @@ The worker removes comments before passing the design to the tools. The pinned e
 
 ## Try the popcount16 workflow
 
-1. Open **Configure → Project & task**. Find **Verification** between the project folder and **Task**. Open the dropdown showing **Text review only** and select **RTLGym · popcount16**. Studio preserves the original task. Select **Text review only** again to restore it.
+1. Open **Configure → Project & task → Example Projects** and select **Popcount16**. **Verification** switches to **RTLGym verification** automatically.
 2. Under **Demo and Pilot starting design**, choose **Rare input**. Set **Correction retries** to 1. For an automatic Demo, clear **Approve every handoff**. Click **Save workflow**, then **Demo → Run demo**. This uses no Docker or ChatGPT allowance.
 3. Scroll up in **Timeline** and select the first **Grade** event. The simulated checks illustrate a design that passes sampled tests but returns 12 instead of 13 at `0xBEEF`. The second proposal corrects the defect. Select **RTLGym · Latest** to inspect the replacement, or open **Report** to compare both revisions.
 4. Check the **DEMO · SIMULATED** badge. Event numbers depend on approvals, retries and the selected team. To see measurements, [set up the worker](#set-up-real-rtlgym-checks) and choose **Pilot**.

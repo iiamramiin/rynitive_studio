@@ -50,6 +50,8 @@ The controller applies the following rules when grading, routing and restoring r
 
 The project model is the default for all roles. Each agent can store a model override. Older configurations without overrides use the original project model. Live thread creation and resume resolve the model from the run snapshot. The summary uses the Manager's model, as does the one-turn recovery check. A server response naming another model stops the request. Reports list the effective models when a Live run has overrides.
 
+The project list stores overrides by agent ID in an optional `agentModels` map alongside `config`. This keeps the project settings readable by the strict 0.4.0 loader. Studio restores overrides before validating settings. Run journals retain the individual models in the frozen agent configuration so older builds cannot resume a run with the wrong model.
+
 The main process owns the project registry, role dependencies and journal. A single scheduler runs ready roles in dependency order. Each Live role uses a dedicated App Server thread. The renderer receives public events and session flags. Sign-in uses a system browser, loopback callback and PKCE. The main process verifies the identity and stores the session encrypted on Windows.
 
 ## Restart and recovery in 0.1.5
@@ -59,6 +61,8 @@ Each JSONL commit contains a public event and the controller checkpoint. A hando
 ## Paired design and testbench submissions in 0.4.0
 
 The **New project** dialog uses a native directory picker. Project creation registers the selected directory. The verification mode is a separate setting. Source imports and model requests require separate actions.
+
+The **Verification** and **Example Projects** menus share the existing optional `verification` field. An absent value means text review, `custom` means RTLGym with the user's task, and `popcount16` or `led_blinker` selects a fixed brief with RTLGym. The editor keeps the user's original `task` intact. Studio derives both selections from `verification` on every load, so old projects and run snapshots need no migration.
 
 For LED and custom tasks the controller places verification after the Tester. A submission references the Implementer reply and the later Tester reply. Each must contain one SystemVerilog fence. Studio correlates the task, both replies, both normalized sources, their hashes, the stage results and proof scope. The Markdown report includes both files. Successful paired runs offer the exact graded pair for separate user approval. No agent receives a shell.
 
