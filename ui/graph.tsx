@@ -153,7 +153,7 @@ export function Graph({
     { id: 'you', name: 'You + app', role: 'Local workspace' },
     ...c.agents,
     ...(c.verification
-      ? [{ id: 'rtlgym', name: 'RTLgym', role: r?.mode === 'demo' ? 'Simulated checks' : 'Local verifier' }]
+      ? [{ id: 'rtlgym', name: 'RTLGym', role: r?.mode === 'demo' ? 'Simulated checks' : 'Local verifier' }]
       : []),
   ].map((a) => {
     const i = specialists.findIndex((b) => b.id === a.id)

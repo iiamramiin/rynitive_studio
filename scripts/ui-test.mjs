@@ -441,6 +441,7 @@ try {
   await button('UART').click()
   await button('Configure').click()
   await page.getByLabel('Verification', { exact: true }).selectOption('popcount16')
+  assert.equal(await page.locator('option[value="popcount16"]').textContent(), 'RTLGym · popcount16')
   await page.getByLabel('Demo and Pilot starting design').selectOption('escape_rare_input')
   await snap('settings')
   await button('Save workflow').click()
@@ -454,6 +455,7 @@ try {
     ['failed', 'passed'],
   )
   assert(results.every((e) => e.source === 'demo'))
+  assert.match(await page.locator('.grade-link').textContent(), /RTLGym/)
   for (const [seq, type] of [
     [13, 'grade'],
     [14, 'revision'],
@@ -525,7 +527,7 @@ try {
     assert.equal(paused.mode, 'pilot')
     assert.equal(paused.round, 0)
     assert(!paused.events.some((e) => e.type === 'dispatch'))
-    assert.match(await page.locator('.banner').innerText(), /RTLgym unavailable/)
+    assert.match(await page.locator('.banner').innerText(), /RTLGym unavailable/)
     await button('Cancel run').click()
     await page.locator('.entry.cancelled').waitFor()
   }
@@ -623,7 +625,7 @@ try {
   console.log('PASS New project, shared folder, settings, demo grade, RTL and testbench proposals')
   fs.unlinkSync(entry)
   assert.deepEqual(failures, [])
-  console.log('PASS · main process reload, saved approvals, pause, RTLgym Demo correction and evidence')
+  console.log('PASS · main process reload, saved approvals, pause, RTLGym Demo correction and evidence')
   console.log(
     'PASS · graph, inspector, report, event log, reload, approval, cancellation, extra worker, tab isolation',
   )

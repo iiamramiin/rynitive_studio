@@ -189,7 +189,7 @@ export function eventText(event: Entry, events: Entry[]) {
   return event.text + '\n' + graderLabel(grade)
 }
 export const label = (c: Config, x: string) =>
-  c.agents.find((a) => a.id === x)?.name ?? ({ you: 'You', app: appName, rtlgym: 'RTLgym' }[x] || x)
+  c.agents.find((a) => a.id === x)?.name ?? ({ you: 'You', app: appName, rtlgym: 'RTLGym' }[x] || x)
 export function edges(events: Entry[]) {
   return events.filter(
     (e) => e.from !== e.to && ['handoff', 'reply', 'message', 'submit', 'grade'].includes(e.type),

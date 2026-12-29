@@ -62,7 +62,7 @@ function consent(verification = false, check?: 'start' | 'resume') {
         : check === 'resume'
           ? 'Read saved Manager history only. No new turn will be requested.\n\n'
           : verification
-            ? 'RTLgym runs locally in Docker. Public diagnostics and proposed RTL are included in subsequent Codex handoffs.\n\n'
+            ? 'RTLGym runs locally in Docker. Public diagnostics and proposed RTL are included in subsequent Codex handoffs.\n\n'
             : '') +
       `Confirm your selected account is Plus and credit use for apps is OFF in ChatGPT Settings → Usage. ${appName} cannot inspect this setting. Cancel if uncertain.\n\nTask text, imported source and public replies go to OpenAI. Each turn can consume allowance. There is no API key, credit purchase or provider fallback.`,
     buttons: ['Cancel', 'Check usage settings', 'I verified credits are off — continue'],

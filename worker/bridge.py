@@ -160,7 +160,7 @@ def handle(request):
     if not shutil.which("vvp") or "missing" in versions.values():
         return {"error": "unavailable"}
     key = task.fingerprint() if task else "custom simulation"
-    engine = f"RTLgym {rtlgym.__version__} / task {key} / " + " / ".join(
+    engine = f"RTLGym {rtlgym.__version__} / task {key} / " + " / ".join(
         f"{tool} {value[:70]}" for tool, value in versions.items())
     if request["op"] == "probe":
         return {"ready": True, "task": name, "version": 1 if name == TASK else 2}

@@ -1,4 +1,4 @@
-"""Project tests run inside the same disposable sandbox as the RTLgym tools."""
+"""Project tests run inside the same disposable sandbox as the RTLGym tools."""
 from pathlib import Path
 import re
 import tempfile
@@ -71,7 +71,7 @@ def custom_checks(code, top, check, decision):
     """There is no golden model for a user brief."""
     out = {k: check("skipped", "Earlier check did not pass") for k in
            ("compile", "lint", "simulation", "synthesis")}
-    out["static"] = check("passed", "RTLgym policy checks")
+    out["static"] = check("passed", "RTLGym policy checks")
     out["formal"] = check("skipped", "No reference design. Simulation only.")
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)

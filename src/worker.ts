@@ -29,12 +29,12 @@ export class WorkerIssue extends Error {
 const unavailable = () =>
   new WorkerIssue(
     'unavailable',
-    'RTLgym unavailable. Start Docker Desktop in Linux mode and run Setup-RTLgym.cmd for worker 0.3.0-2. Resume to retry.',
+    'RTLGym unavailable. Start Docker Desktop in Linux mode and run Setup-RTLgym.cmd for worker 0.3.0-2. Resume to retry.',
   )
 const invalid = () =>
   new WorkerIssue(
     'inconclusive',
-    'RTLgym returned incomplete or mismatched evidence. Check the worker and resume.',
+    'RTLGym returned incomplete or mismatched evidence. Check the worker and resume.',
   )
 export function sandboxArgs(name: string) {
   return [
@@ -70,7 +70,7 @@ export async function invoke(payload: object, signal: AbortSignal) {
   if (!docker)
     throw new WorkerIssue(
       'unavailable',
-      'RTLgym unavailable. Install Docker Desktop with Linux containers, complete setup and run Setup-RTLgym.cmd. Resume to check again.',
+      'RTLGym unavailable. Install Docker Desktop with Linux containers, complete setup and run Setup-RTLgym.cmd. Resume to check again.',
     )
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rynitive-rtl-'))
   const name = 'rynitive-' + randomUUID()
@@ -111,7 +111,7 @@ export async function invoke(payload: object, signal: AbortSignal) {
               ? invalid()
               : code === 125 || failed
                 ? unavailable()
-                : new WorkerIssue('inconclusive', 'RTLgym worker exited early. Check resources and resume.')
+                : new WorkerIssue('inconclusive', 'RTLGym worker exited early. Check resources and resume.')
           // The CLI can detach from a running container on Windows.
           if (aborted)
             execFile(docker, [...flags, 'rm', '-f', name], { ...options, timeout: 5000 }, () => reject(issue))

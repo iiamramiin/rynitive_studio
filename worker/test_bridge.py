@@ -158,7 +158,7 @@ class BridgeTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             lines = (result.stdout + result.stderr).strip().splitlines()
             self.assertEqual(len(lines), 1)
-            self.assertRegex(lines[0], r"RTLgym.*4e714b7.*[Nn]othing was built")
+            self.assertRegex(lines[0], r"RTLGym.*4e714b7.*[Nn]othing was built")
 
     def test_long_diagnostics_keep_the_compile_error_and_fit_the_receiver(self):
         log = "x" * 1988 + "syntax error"

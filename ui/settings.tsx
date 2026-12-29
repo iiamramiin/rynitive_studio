@@ -159,9 +159,9 @@ export function Settings({
                     }
                   >
                     <option value="">Text review only</option>
-                    <option value="popcount16">RTLgym · popcount16</option>
-                    <option value="led_blinker">RTLgym · LED blinker</option>
-                    <option value="custom">RTLgym tools · Custom RTL + testbench</option>
+                    <option value="popcount16">RTLGym · popcount16</option>
+                    <option value="led_blinker">RTLGym · LED blinker</option>
+                    <option value="custom">RTLGym tools · Custom RTL + testbench</option>
                   </select>
                 </label>
                 {c.verification === 'led_blinker' && (

@@ -33,9 +33,9 @@ These results cover the current source changes. They do not certify an existing 
 | Interrupted turn | 🟡 Partial | Synthetic histories covered completed, missing, ambiguous and in-progress turns. No interrupted account turn was tested. |
 | Native restart | 🟡 Pending | Confirm restart and recovery in Electron with a temporary profile. |
 
-## Phase 1.5 · RTLgym verification engine
+## Phase 1.5 · RTLGym verification engine
 
-The worker uses a reviewed subset of RTLgym. [Setup and acceptance checks](README.md#set-up-real-rtlgym-checks) explain the dependency pin and required Linux container. **Preflight** establishes readiness. **Grade** records the verdict, hashes, checks and proof scope. A successful Demo illustrates the workflow without measuring a design.
+The worker uses a reviewed subset of RTLGym. [Setup and acceptance checks](README.md#set-up-real-rtlgym-checks) explain the dependency pin and required Linux container. **Preflight** establishes readiness. **Grade** records the verdict, hashes, checks and proof scope. A successful Demo illustrates the workflow without measuring a design.
 
 | Capability | Status | Scope |
 | --- | --- | --- |
@@ -43,7 +43,9 @@ The worker uses a reviewed subset of RTLgym. [Setup and acceptance checks](READM
 | Grader version | ✅ Checked | The Python bridge returned the evaluator version on all three tasks. Tests covered display, reports, final events and the “not recorded” fallback for older journals. |
 | Evidence integrity | ✅ Checked | Inline HDL, signal names in diagnostics and original source hashes survived validation and reload. Tests also covered credential filtering. |
 | Diagnostic length | ✅ Checked | The bridge retained a 2,000-character compile error. Seven long diagnostics fit the receiver limits. |
-| Corrections | ✅ Checked | Injected grades exercised latch failures, retry limits, Reviewer disagreement and redirection of weak testbenches to the Tester. |
+| Corrections | ✅ Checked | Injected grades exercised latch failures, retry limits and Reviewer disagreement. Tests routed weak testbenches to the Tester and candidate compilation errors after a passing reference to the Implementer. |
+| LED simulation source | 🟡 Partial | The pinned RTLGym compiler helper selected the converted file in a test with simulated subprocesses. Confirm the `unique if` design with real tools in Docker. |
+| Static diagnostics | ✅ Checked | Tests confirmed that diagnostics identify `$display`, macro definitions and uses, and extra modules by name. |
 | LED blinker | 🟡 Partial | A software model exercised the three-test suite's random stimulus. It caught an inversion at clock 4,000 and checked 4,096 consecutive clocks without reset. The Docker simulation and 16-step proof remain pending. |
 | [Synthesis hints](README.md#write-the-complete-logic) | ✅ Checked | Static tests reject synthesis directives in LED and custom designs. They also reject custom decision qualifiers and allow ordinary comments. |
 | Custom RTL and testbench | 🟡 Partial | The Docker checks require static rejection of `translate_off` and nonzero flip-flops for the normally commented design. Custom tasks have no formal reference. |

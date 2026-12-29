@@ -93,7 +93,7 @@ export function validateGrade(
   const escape = c.formal.status === 'failed' && c.simulation.status === 'passed'
   if (data.testEscape !== escape) throw Error('Conflicting evidence.')
   let verdict: Grade['verdict'] = 'inconclusive'
-  // RTLgym's own order. An unfinished simulation decides nothing. After that, a
+  // RTLGym's own order. An unfinished simulation decides nothing. After that, a
   // confirmed failure counts even if another stage could not finish: formal cannot
   // check a design with latches, but the latches are still a defect.
   if (states.includes('unavailable')) verdict = 'unavailable'
@@ -148,7 +148,7 @@ export function pilotReply(step: string, r: Run) {
   const simulated = r.mode === 'demo'
   const record = grade?.grade
   const summary = record
-    ? 'RTLgym ' +
+    ? 'RTLGym ' +
       (simulated ? 'simulation' : 'worker') +
       ' #' +
       grade!.seq +

@@ -64,7 +64,7 @@ The editor accepts UTF-8 up to 512 KiB with consistent LF or CRLF endings. It pr
 ## Create LED Blinker with agents
 
 1. Click **+**, enter a project name and click **Choose folder**. Create or select a separate directory for the project. Click **Select Folder**. This opens the workflow settings without importing files.
-2. In **Project & task > Verification**, select **RTLgym · LED blinker** and click **Save workflow**. The fixed brief starts with the specification alone. The original text review and local files are preserved.
+2. In **Project & task > Verification**, select **RTLGym · LED blinker** and click **Save workflow**. The fixed brief starts with the specification alone. The original text review and local files are preserved.
 3. For **Live** or **Pilot**, complete [worker setup](#set-up-real-rtlgym-checks) once for this worker version. Choose **Live > Run live** to have Codex create both files. Review the [plan requirements](#plus-only-live-use) and confirm the native prompt only if they are met. **Pilot** uses scripted files and the real worker. **Demo** simulates both.
 4. The Manager plans, the Implementer proposes `led_blinker.sv`, the Reviewer checks it and the Tester writes `tb_led_blinker.sv`. The worker checks both before the Manager summarizes. **Grade** shows both source hashes, grader version, independent tests and formal result. A failing design goes back to the Implementer. A weak test goes back to the Tester. The shared retry limit applies.
 5. Open **Project files → Run proposals**. Select a file and check its target. If Studio asks for a path, choose **Preview change** after entering it. Review the comparison, choose **Approve change** and confirm **Save file**. Repeat for the second file.
@@ -73,7 +73,7 @@ The simulation default is four enabled edges per toggle. The independent cocotb 
 
 ## Other custom projects
 
-Choose **RTLgym tools · Custom RTL + testbench** and describe ports, behavior and test cases in **Task**. This Live workflow expects one synthesizable `project_top` and a self-checking `tb_project_top`. The worker uses RTLgym checks and tool runners for Icarus, Verilator and Yosys. Success means the generated bench ran and the required tool checks passed. There is no independent reference or formal proof for custom tasks. Review the tests for coverage. The worker accepts SystemVerilog source in the role replies. It never loads project Python, shell commands or local test scripts. The report and source hashes refer to the original submission.
+Choose **RTLGym tools · Custom RTL + testbench** and describe ports, behavior and test cases in **Task**. This Live workflow expects one synthesizable `project_top` and a self-checking `tb_project_top`. The worker uses RTLGym checks and tool runners for Icarus, Verilator and Yosys. Success means the generated bench ran and the required tool checks passed. There is no independent reference or formal proof for custom tasks. Review the tests for coverage. The worker accepts SystemVerilog source in the role replies. It never loads project Python, shell commands or local test scripts. The report and source hashes refer to the original submission.
 
 ### Write the complete logic
 
@@ -88,29 +88,29 @@ The worker removes comments before passing the design to the tools. The pinned e
 
 ## Try the popcount16 workflow
 
-1. Open **Configure → Project & task**. Find **Verification** between the project folder and **Task**. Open the dropdown showing **Text review only** and select **RTLgym · popcount16**. Studio preserves the original task. Select **Text review only** again to restore it.
+1. Open **Configure → Project & task**. Find **Verification** between the project folder and **Task**. Open the dropdown showing **Text review only** and select **RTLGym · popcount16**. Studio preserves the original task. Select **Text review only** again to restore it.
 2. Under **Demo and Pilot starting design**, choose **Rare input**. Set **Correction retries** to 1. For an automatic Demo, clear **Approve every handoff**. Click **Save workflow**, then **Demo → Run demo**. This uses no Docker or ChatGPT allowance.
-3. Scroll up in **Timeline** and select the first **Grade** event. The simulated checks illustrate a design that passes sampled tests but returns 12 instead of 13 at `0xBEEF`. The second proposal corrects the defect. Select **RTLgym · Latest** to inspect the replacement, or open **Report** to compare both revisions.
+3. Scroll up in **Timeline** and select the first **Grade** event. The simulated checks illustrate a design that passes sampled tests but returns 12 instead of 13 at `0xBEEF`. The second proposal corrects the defect. Select **RTLGym · Latest** to inspect the replacement, or open **Report** to compare both revisions.
 4. Check the **DEMO · SIMULATED** badge. Event numbers depend on approvals, retries and the selected team. To see measurements, [set up the worker](#set-up-real-rtlgym-checks) and choose **Pilot**.
 
-| Mode | Roles | RTLgym checks | Plan usage |
+| Mode | Roles | RTLGym checks | Plan usage |
 | --- | --- | --- | --- |
 | Demo | Scripted | Simulated and labeled | None |
-| Pilot | Scripted, with selected RTLgym fixture | Local Linux worker | None |
+| Pilot | Scripted, with selected RTLGym fixture | Local Linux worker | None |
 | Live | Codex via the authorized ChatGPT plan | Local Linux worker when the benchmark is selected | Requires native confirmation on every start or resume |
 
 **Pilot** is available for popcount16 and LED blinker. Starting designs apply to Demo and Pilot. Live asks Codex for the implementation. Studio records a digest of the public proposal, the exact extracted SystemVerilog, its SHA-256, diagnostics and check results. A failed check can send the evidence back to the Implementer under the shared correction budget. Once a proposal passes, the Reviewer can disagree but cannot overrule the grade. Studio records the disagreement as a **review-note**, tells the Manager and spends no correction. The final Manager handoff includes the accepted result. Read the Grade event for measured evidence. A model summary is a separate public reply.
 
-### Set up real RTLgym checks
+### Set up real RTLGym checks
 
-**RTLgym unavailable** means the local worker could not start. Check the [Docker CLI location](ARCHITECTURE.md#rtlgym-worker-on-windows), Linux engine and worker image. After fixing the cause, select **Resume** to retry. **Plan authorized** refers only to ChatGPT access. Demo works with simulated grades.
+**RTLGym unavailable** means the local worker could not start. Check the [Docker CLI location](ARCHITECTURE.md#rtlgym-worker-on-windows), Linux engine and worker image. After fixing the cause, select **Resume** to retry. **Plan authorized** refers only to ChatGPT access. Demo works with simulated grades.
 
 **Docker agreement** means the [Docker Subscription Service Agreement](https://www.docker.com/legal/docker-subscription-service-agreement/), the terms for using Docker Desktop. Docker lists personal use as free in its [licensing summary](https://docs.docker.com/subscription-billing/desktop-license/). Review the terms yourself. Docker Desktop requires acceptance before it runs. Studio cannot accept them for you.
 
 1. Complete [Docker Desktop installation for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) in a standard location. A downloaded installer alone does not provide the Docker CLI. Open Docker Desktop and, if you agree to its terms, continue with **Linux containers**.
    If **Welcome to Docker** offers **Skip**, you can continue without signing in. This screen is separate from the license agreement.
 2. Wait for the engine to start. In a new PowerShell window, run `docker --host npipe:////./pipe/docker_engine info`. Look for `OSType: linux` under **Server**. If the client is missing, check the [locations Studio uses](ARCHITECTURE.md#rtlgym-worker-on-windows). If the server is unreachable, check Docker Desktop's startup status.
-3. Use the Studio **source folder** with dependencies installed, Python 3.11 or newer and the reviewed [RTLgym checkout](https://github.com/iiamramiin/rtlgym/tree/4e714b7744acf2e09e7e3b69ae200e15e5252ef1) in a sibling folder named `rtlgym`. Double-click `Setup-RTLgym.cmd`. It checks the source files, builds `rynitive-rtlgym:0.3.0-2` and checks LED blinker, custom RTL, the three popcount16 fixtures and a correction workflow. The build downloads Ubuntu packages, cocotb and the pinned sv2v release. Grading runs offline.
+3. Use the Studio **source folder** with dependencies installed, Python 3.11 or newer and the reviewed [RTLGym checkout](https://github.com/iiamramiin/rtlgym/tree/4e714b7744acf2e09e7e3b69ae200e15e5252ef1) in a sibling folder named `rtlgym`. Double-click `Setup-RTLgym.cmd`. It checks the source files, builds `rynitive-rtlgym:0.3.0-2` and checks LED blinker, custom RTL, the three popcount16 fixtures and a correction workflow. The build downloads Ubuntu packages, cocotb and the pinned sv2v release. Grading runs offline.
 4. Wait for **Worker checks passed**. The acceptance suite requires the good loop to pass, a width bug to fail simulation at `0xFFFF` and a rare-input design to pass simulation but fail formal comparison at `0xBEEF`. It also checks that simulation catches a late LED inversion and that the worker rejects `translate_off` before synthesis. A design with ordinary comments must still synthesize to real flip-flops. The correction workflow must pass and its saved report must match.
 5. To continue a paused Pilot, select it in history and click **Resume**. The highlighted **Demo** button sets the mode for a new run. **Resume** keeps the saved mode. To start a new benchmark, select **Pilot** and then **Run pilot**.
 
@@ -164,7 +164,7 @@ Before launch, dashed lines show prerequisites. During a run, arrows show app ha
 
 - Click a timestamp, arrow, event or agent. Each route groups repeated events and displays its latest timestamp and count. Selecting an older message in the log displays its timestamp on the map. The inspector provides exact UTC times, inputs and available thread, turn and result references. The log displays local time. Streaming text is provisional and excluded from durable history until a public item or reply is accepted.
 - **Timeline** shows milestones and messages. **Event log** includes lifecycle details. **Report** regenerates the selected Markdown file and reveals it in Explorer. The run picker reopens historical configuration snapshots. Choose **New workflow** for current project settings.
-- The manager plans first and summarizes last. A stable topological order serializes ready roles. Every specialist needs a path from the manager. Implementation must precede review, which precedes testing. Invalid dependencies are rejected. A REVISE response sends the correction back to the implementer and replays the ordered suffix from that step, unless RTLgym already passed the same proposal. A correction can repeat custom specialists in that suffix. The budget is 0–3 corrections. There are no automatic transport retries in the controller.
+- The manager plans first and summarizes last. A stable topological order serializes ready roles. Every specialist needs a path from the manager. Implementation must precede review, which precedes testing. Invalid dependencies are rejected. A REVISE response sends the correction back to the implementer and replays the ordered suffix from that step, unless RTLGym already passed the same proposal. A correction can repeat custom specialists in that suffix. The budget is 0–3 corrections. There are no automatic transport retries in the controller.
 - Each turn has a 1–120 minute deadline, default 30. Setup RPCs have a separate 30-second deadline. **Cancel** requests interruption when a turn ID is known and stops the workflow. Paused and approval states require deliberate action. A finished, cancelled or failed run is terminal. Launching another run starts a new history and new threads.
 
 ## Recovery and storage
@@ -212,6 +212,6 @@ npm.cmd run package:win
 
 ## Design limits
 
-Only one workflow runs at a time. Codex uses an isolated working directory with project-instruction loading, shell tools, automatic subagents, web search, hooks and plugins disabled. Elevated operations are denied. Manual approval covers each role prompt and each proposed benchmark submission. The worker supports two built-in benchmarks and custom project simulations. The owner controls source changes and terminal actions. Interactive PowerShell is reserved for the owner. Concurrent agent edits, worktrees, integrated vendor tool workflows and Git UI remain outside this version. RTLgym remains a separate MIT-licensed project. See RTLGYM-LICENSE.txt for the distributed candidate fixtures.
+Only one workflow runs at a time. Codex uses an isolated working directory with project-instruction loading, shell tools, automatic subagents, web search, hooks and plugins disabled. Elevated operations are denied. Manual approval covers each role prompt and each proposed benchmark submission. The worker supports two built-in benchmarks and custom project simulations. The owner controls source changes and terminal actions. Interactive PowerShell is reserved for the owner. Concurrent agent edits, worktrees, integrated vendor tool workflows and Git UI remain outside this version. RTLGym remains a separate MIT-licensed project. See RTLGYM-LICENSE.txt for the distributed candidate fixtures.
 
 The app starts a fresh App Server process for each live step. It checks the token first, serializes renewal near expiry and resumes each existing role thread under the plan provider. If authorization expires during a turn, the run stops. There is no automatic payment or replay. Preview behavior can change. Consult [registration](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), [App Server configuration](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server), [preview limits](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations), [App Server RPC](https://developers.openai.com/codex/app-server/) and [ChatGPT app usage controls](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites).

@@ -1,4 +1,4 @@
-"""Build from a small hash-checked subset of RTLgym. No project mounts."""
+"""Build from a small hash-checked subset of RTLGym. No project mounts."""
 import argparse
 import hashlib
 import json
@@ -63,9 +63,9 @@ def main():
         try:
             prepare(args.source, Path(tmp))
         except InputMismatch as exc:
-            print(f"RTLgym requires commit {PIN}. {exc} Nothing was built.", file=sys.stderr)
+            print(f"RTLGym requires commit {PIN}. {exc} Nothing was built.", file=sys.stderr)
             raise SystemExit(2) from None
-        print("Reviewed RTLgym 0.3.0 inputs verified.", flush=True)
+        print("Reviewed RTLGym 0.3.0 inputs verified.", flush=True)
         if args.check:
             return
         cli = docker_cli()

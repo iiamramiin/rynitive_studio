@@ -34,7 +34,7 @@ The bundled Windows runtime uses the MIT-licensed xterm.js 6.1.0-beta.304 and no
 
 The controller applies the following rules when grading, routing and restoring runs.
 
-**Grade order.** Studio follows RTLgym. An unavailable tool or an unfinished simulation decides nothing. After that, any failed check makes the grade failed, even if another check is inconclusive. Tool trouble without a confirmed defect still pauses and costs no correction.
+**Grade order.** Studio follows RTLGym. An unavailable tool or an unfinished simulation decides nothing. After that, any failed check makes the grade failed, even if another check is inconclusive. Tool trouble without a confirmed defect still pauses and costs no correction.
 
 **Review and grade.** The passing grade must refer to the newest Implementer reply. A REVISE after such a grade moves the workflow forward and adds a `review-note` event that references both results. Later prompts and the final event include it. Without a passing grade, REVISE keeps the correction loop.
 
@@ -66,13 +66,13 @@ The fixed worker passes only hard-coded arguments and file names to its subproce
 
 For LED simulations the Tester uses the file selected by `tools.compile_simulation`. This can be the original comment-free design or the Verilog produced by sv2v. The same testbench must first compile and pass on the reference. If it then fails to compile with the candidate, the Implementer receives the correction. An interrupted compilation remains inconclusive.
 
-## RTLgym worker on Windows
+## RTLGym worker on Windows
 
 The builder and the runtime look for `resources\bin\docker.exe` under `%ProgramFiles%\Docker\Docker` and then `%LOCALAPPDATA%\Programs\DockerDesktop`. They use the local `npipe:////./pipe/docker_engine` endpoint. Studio does not search PATH, use a remote Docker context or run candidate RTL directly on Windows.
 
 If neither executable exists, Studio pauses before contacting the engine. If the CLI starts but cannot run the image, check the Linux engine and local image separately. A successful probe records readiness. Only a subsequent Grade event records results for a design. The [setup guide](README.md#set-up-real-rtlgym-checks) covers both installation and acceptance checks.
 
-The optional popcount16 stage sits between the Implementer and review. Demo uses labeled simulated checks. Pilot uses fixed candidate fixtures with the real worker. Live keeps the existing ChatGPT plan adapter. The controller probes the worker before the first real benchmark handoff. The fixed local Docker CLI runs with an empty configuration and minimal environment, Linux networking disabled, read-only root, no host mounts, bounded tmpfs, CPU, memory, process limits and a wall deadline. The image is built separately from verified RTLgym inputs. The trusted computing base includes the local Docker daemon, locally built image, Python and grading tools.
+The optional popcount16 stage sits between the Implementer and review. Demo uses labeled simulated checks. Pilot uses fixed candidate fixtures with the real worker. Live keeps the existing ChatGPT plan adapter. The controller probes the worker before the first real benchmark handoff. The fixed local Docker CLI runs with an empty configuration and minimal environment, Linux networking disabled, read-only root, no host mounts, bounded tmpfs, CPU, memory, process limits and a wall deadline. The image is built separately from verified RTLGym inputs. The trusted computing base includes the local Docker daemon, locally built image, Python and grading tools.
 
 The bridge extracts the module and calls the Python evaluator with caching disabled and formal comparison enabled. Only bounded structured diagnostics, the candidate, hashes and tool metadata return over stdout. The host validates task, schema, proposal hash, candidate hash and proof scope. A Grade event and next step commit together. The retry budget is shared with review. Inconclusive checks preserve the same proposal. Cancel discards late results. The immutable grade remains distinct from the Manager’s interpretation. Project paths, reference RTL, built-in test source, account state and tokens never appear in the grading request. Grades record `rtlgym.evaluator.GRADER_VERSION` separately from the package version. Older journals stay unchanged and display “not recorded”. Each diagnostic is limited to 2,000 characters and 2,200 UTF-16 units. The worker response limit is 384 KiB.
 

@@ -344,6 +344,8 @@ test('grader version survives a restart and missing versions stay explicit in ol
     assert.match(s, /Grader version: 11/)
   }
   const file = wf.store.file(run, '.jsonl')
+  assert.match(markdown(restored), /RTLGym/)
+  const historicalName = 'RTL' + 'gym'
   const old =
     fs
       .readFileSync(file, 'utf8')
@@ -352,12 +354,17 @@ test('grader version survives a restart and missing versions stay explicit in ol
       .map((line) => {
         const frame = JSON.parse(line)
         if (frame.event.grade) delete frame.event.grade.graderVersion
-        frame.event.text = frame.event.text.replaceAll('Grader version: 11', '')
+        frame.event.text = frame.event.text
+          .replaceAll('Grader version: 11', '')
+          .replaceAll('RTLGym', historicalName)
         return JSON.stringify(frame)
       })
       .join('\n') + '\n'
   fs.writeFileSync(file, old)
   const legacy = open().store.runs[0]
+  assert(legacy.events.some((e) => e.text.includes(historicalName)))
+  assert(markdown(legacy).includes(historicalName))
+  assert.equal(legacy.events.find((e) => e.grade)!.source, 'rtlgym')
   assert.equal(legacy.events.find((e) => e.grade)!.grade!.graderVersion, undefined)
   assert.match(markdown(legacy), /Grader version: not recorded/)
   assert.equal(fs.readFileSync(file, 'utf8'), old)

@@ -128,7 +128,7 @@ try {
     }
     console.log(name, g.verdict, g.codeHash, g.checks.simulation.detail, g.checks.formal.detail)
   }
-  console.log('PASS · all three isolated RTLgym fixtures')
+  console.log('PASS · all three isolated RTLGym fixtures')
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'rynitive-pilot-'))
   try {
     const db = new Store(folder)

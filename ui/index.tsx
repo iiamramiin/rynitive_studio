@@ -176,7 +176,8 @@ function App() {
   const detail = (e: Entry) => (
     <>
       <div className="eyebrow">
-        {e.source} · #{e.seq} · {e.type}
+        {e.source === 'rtlgym' ? <span style={{ textTransform: 'none' }}>RTLGym</span> : e.source} · #{e.seq}{' '}
+        · {e.type}
       </div>
       <h3 className="route">{route(e)}</h3>
       <time>{e.time}</time>
@@ -412,7 +413,7 @@ function App() {
       </div>
       {nextMode === 'live' && !p.config.verification && !s.active && !r?.recoveryCheck && (
         <div className="banner">
-          Check recovery with one Manager turn. Uses Plus allowance. No project source or RTLgym.
+          Check recovery with one Manager turn. Uses Plus allowance. No project source or RTLGym.
           <button
             disabled={!sess.allowed || sess.connecting}
             onClick={() => {
@@ -621,7 +622,7 @@ function App() {
                 onClick={() => lastGrade && pick(lastGrade.seq)}
               >
                 <Cpu />
-                RTLgym ·{' '}
+                RTLGym ·{' '}
                 {lastGrade
                   ? 'Latest #' + lastGrade.seq + ' · ' + (lastGrade.grade?.verdict ?? 'check worker')
                   : config.verification}
@@ -709,7 +710,7 @@ function App() {
                       {nextMode === 'demo'
                         ? 'Scripted roles and simulated checks. No sign-in, worker or plan usage.'
                         : nextMode === 'pilot'
-                          ? 'Scripted roles. Real RTLgym checks in an offline Linux container. No sign-in or plan usage.'
+                          ? 'Scripted roles. Real RTLGym checks in an offline Linux container. No sign-in or plan usage.'
                           : 'Verify Plus and disable app credits in ChatGPT Settings → Usage before running.'}
                     </p>
                   </div>
@@ -736,8 +737,8 @@ function App() {
           <ShieldCheck />
           {config.verification
             ? (r?.mode ?? nextMode) === 'demo'
-              ? 'Simulated RTLgym'
-              : 'Isolated RTLgym'
+              ? 'Simulated RTLGym'
+              : 'Isolated RTLGym'
             : 'Text only'}
         </span>
         <button onClick={() => call({ op: 'usage' })}>

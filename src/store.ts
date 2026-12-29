@@ -25,7 +25,7 @@ export function markdown(r: Run) {
     `# ${appName} execution report`,
     '',
     r.mode === 'pilot'
-      ? '**Local Pilot · scripted roles, real checks only when recorded by RTLgym**'
+      ? '**Local Pilot · scripted roles, real checks only when recorded by RTLGym**'
       : r.mode === 'demo'
         ? '**DEMO · simulated activity only**'
         : '**Live mode · ChatGPT plan**',
@@ -48,7 +48,7 @@ export function markdown(r: Run) {
     '',
     'All times are UTC. Handoffs are assembled by the app. Reply destinations indicate routing. ' +
       (r.config.verification && r.mode !== 'demo'
-        ? 'Only RTLgym grade events record local measurements.'
+        ? 'Only RTLGym grade events record local measurements.'
         : 'No shell or simulator execution.'),
     '',
     ...r.events.flatMap((e) => [
@@ -57,7 +57,13 @@ export function markdown(r: Run) {
       literal(
         [
           label(r.config, e.from) + ' → ' + label(r.config, e.to),
-          e.source + ' / ' + e.status + ' / ' + e.agent + ' ' + e.state,
+          (e.source === 'rtlgym' ? 'RTLGym' : e.source) +
+            ' / ' +
+            e.status +
+            ' / ' +
+            (e.agent === 'rtlgym' ? 'RTLGym' : e.agent) +
+            ' ' +
+            e.state,
           e.thread && 'Thread ' + e.thread,
           e.turn && 'Turn ' + e.turn,
           e.refs?.length && 'Inputs ' + e.refs.join(', '),
