@@ -7,6 +7,7 @@ import {
   type Project,
   type Run,
   appName,
+  eventText,
   id,
   order,
   settings,
@@ -66,7 +67,7 @@ export function markdown(r: Run) {
           .join('\n'),
       ),
       '',
-      literal(e.text),
+      literal(eventText(e, r.events)),
       '',
       ...(e.grade ? ['Extracted candidate · ' + e.grade.codeHash, '', literal(e.grade.code), ''] : []),
       ...(e.grade?.bench

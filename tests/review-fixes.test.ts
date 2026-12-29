@@ -302,6 +302,43 @@ test('inline HDL survives prose filtering without exempting other inline secrets
     }
   }
 })
+test('grader version survives a restart and missing versions stay explicit in old reports', async (t) => {
+  const { wf, p, open } = make(t, new Demo(0), {
+    ...worker,
+    async grade(reply) {
+      return validateGrade({ ...graded(reply, {}), scope: 'exhaustive', graderVersion: '11' }, reply)
+    },
+  })
+  p.config.verification = 'popcount16'
+  p.config.fixture = 'good_loop'
+  const run = wf.start(p, 'pilot')
+  await done(wf)
+  assert.equal(run.status, 'completed')
+  const restored = open().store.runs[0]
+  const event = restored.events.find((e) => e.grade)!
+  assert.equal(event.grade!.graderVersion, '11')
+  for (const s of [event.text, restored.events.at(-1)!.text, markdown(restored)]) {
+    assert.match(s, /Grader version: 11/)
+  }
+  const file = wf.store.file(run, '.jsonl')
+  const old =
+    fs
+      .readFileSync(file, 'utf8')
+      .trimEnd()
+      .split('\n')
+      .map((line) => {
+        const frame = JSON.parse(line)
+        if (frame.event.grade) delete frame.event.grade.graderVersion
+        frame.event.text = frame.event.text.replaceAll('Grader version: 11', '')
+        return JSON.stringify(frame)
+      })
+      .join('\n') + '\n'
+  fs.writeFileSync(file, old)
+  const legacy = open().store.runs[0]
+  assert.equal(legacy.events.find((e) => e.grade)!.grade!.graderVersion, undefined)
+  assert.match(markdown(legacy), /Grader version: not recorded/)
+  assert.equal(fs.readFileSync(file, 'utf8'), old)
+})
 test('tool ports survive validation, grade text, handoffs and journal reload', async (t) => {
   const detail = 'inputs[token=0x5, secret=0x8, en=1] expected 0\nBearer simulated_value'
   const expected = detail.replace('simulated_value', '[removed]')

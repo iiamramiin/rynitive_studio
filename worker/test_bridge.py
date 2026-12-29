@@ -44,6 +44,13 @@ def result(code, **changes):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_every_grade_identifies_the_evaluator_even_on_static_failure(self):
+        from rtlgym import evaluator
+        for candidate in (task, led, None):
+            with self.subTest(task=candidate and candidate.id):
+                data = bridge.grade("bad", candidate, "fixture", bench_reply=bench)
+                self.assertEqual(data.get("graderVersion"), evaluator.GRADER_VERSION)
+
     def test_led_contract_and_bounded_check(self):
         self.assertEqual(led.formal, dict(depth=16, reset="rst_n", reset_active=0, params={"HALF_PERIOD": 4}))
         self.assertEqual(tools.expected_tests(led.test_path), ["exact_timing", "pause_resume_reset", "varied_enable"])

@@ -475,6 +475,7 @@ try {
   assert.equal(await page.locator('.stamp').count(), 10)
   await page.locator('.entry.grade').first().click()
   assert.match(await page.locator('.evidence').innerText(), /BEEF/)
+  assert.match(await page.locator('.evidence').innerText(), /Grader version: not recorded/i)
   await page.locator('.stamp[title^="#' + results[0].seq + ' "]').waitFor()
   assert.equal(await page.locator('.evidence section').count(), 6)
   assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false)

@@ -6,7 +6,7 @@ import shutil
 import sys
 
 import rtlgym
-from rtlgym import checks, tools
+from rtlgym import checks, evaluator, tools
 
 TASK = "popcount16"
 LIMIT = 320000
@@ -96,7 +96,8 @@ def grade(reply, task, engine, evaluate=rtlgym.evaluate, bench_reply=None):
     policy = checks.static_check(code, top)
     complete = checks.has_complete_module(code, top)
     data = dict(task=name, replyHash=digest(reply), code=code, codeHash=digest(code),
-                engine=engine, accepted=False, testEscape=False, scope="none")
+                engine=engine, graderVersion=evaluator.GRADER_VERSION,
+                accepted=False, testEscape=False, scope="none")
     if not complete or not policy.ok or (name != TASK and not allowed(code, top)):
         stages = {k: check("skipped", "Static rejection") for k in STAGES}
         message = "; ".join(policy.violations) or f"Return one complete module {top} in one systemverilog fence."

@@ -31,6 +31,8 @@ import {
 } from 'lucide-react'
 import {
   appName,
+  eventText,
+  graderLabel,
   taskFor,
   type Action,
   type Bridge,
@@ -185,6 +187,7 @@ function App() {
             {e.grade.task} · {e.grade.verdict}
           </strong>
           <small>{e.grade.engine}</small>
+          <small>{graderLabel(e.grade)}</small>
           {e.grade.bench && (
             <section>
               <b>
@@ -216,7 +219,7 @@ function App() {
           </details>
         </div>
       ) : (
-        <pre>{e.text}</pre>
+        <pre>{eventText(e, events)}</pre>
       )}
       {proposals(r, e).map((initial, i) => (
         <button key={i} className="review-link" disabled={!!s.active} onClick={() => showFiles({ initial })}>
@@ -574,7 +577,7 @@ function App() {
                 <span className="preview">
                   {e.type === 'handoff'
                     ? 'Sent task' + (e.refs?.length ? ' with ' + e.refs.length + ' result(s)' : '')
-                    : e.text}
+                    : eventText(e, events)}
                 </span>
                 <ChevronRight />
               </button>

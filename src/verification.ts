@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { redact, redactTool } from './safety.ts'
 import fixtures from './pilot-fixtures.json' with { type: 'json' }
-import { withBench, type Verification, type Config, type Run } from './domain.ts'
+import { graderLabel, withBench, type Verification, type Config, type Run } from './domain.ts'
 import { blinker, brokenBlinker, blinkBench, svFence } from './blinker.ts'
 
 export const stages = ['static', 'compile', 'lint', 'simulation', 'synthesis', 'formal'] as const
@@ -27,6 +27,10 @@ const response = z
     code: z.string().max(24576),
     codeHash: hash,
     engine: z.string().min(1).max(600),
+    graderVersion: z
+      .string()
+      .regex(/^\d{1,16}$/)
+      .optional(),
     accepted: z.boolean(),
     testEscape: z.boolean(),
     checks: z.record(z.enum(stages), check),
@@ -130,6 +134,7 @@ export function gradeSummary(g: Grade, seq: number, simulated: boolean) {
         ]
       : []),
     g.engine,
+    graderLabel(g),
     ...stages.map((k) => k + ' · ' + g.checks[k].status + ' · ' + g.checks[k].detail),
     g.testEscape ? 'Simulation passed but formal comparison found a mismatch.' : '',
   ]

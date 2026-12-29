@@ -178,6 +178,16 @@ export type Run = {
   decision?: number
 }
 export const roleId = (step: string) => (step === 'summary' ? 'manager' : step)
+export const graderLabel = (grade: NonNullable<Entry['grade']>) =>
+  'Grader version: ' + (grade.graderVersion ?? 'not recorded')
+// Display a fallback on historical entries without rewriting their journals.
+export function eventText(event: Entry, events: Entry[]) {
+  const grade =
+    event.grade ??
+    (event.type === 'completed' && event.refs?.length ? events[event.refs[0] - 1]?.grade : undefined)
+  if (!grade || event.text.includes(graderLabel(grade))) return event.text
+  return event.text + '\n' + graderLabel(grade)
+}
 export const label = (c: Config, x: string) =>
   c.agents.find((a) => a.id === x)?.name ?? ({ you: 'You', app: appName, rtlgym: 'RTLgym' }[x] || x)
 export function edges(events: Entry[]) {

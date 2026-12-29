@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
   appName,
+  graderLabel,
   type Run,
   type Mode,
   type Project,
@@ -503,7 +504,12 @@ export class Workflow {
       )
     if (stop)
       throw new Stop(
-        'RTLgym rejected proposal #' + proposal.seq + '. Correction limit reached. See #' + seq + '.',
+        'RTLgym rejected proposal #' +
+          proposal.seq +
+          '. Correction limit reached. See #' +
+          seq +
+          '. ' +
+          graderLabel(grade),
       )
     if (retry)
       this.note(
@@ -545,6 +551,8 @@ export class Workflow {
                   grade.grade!.codeHash +
                   ' / ' +
                   proofScope(grade.grade!) +
+                  ' · ' +
+                  graderLabel(grade.grade!) +
                   (dissent ? '. The Reviewer disagreed in #' + dissent.refs![0] + '.' : '')
               : r.recoveryCheck
                 ? 'Recovered the saved Manager reply from thread history. No additional turn sent.'
