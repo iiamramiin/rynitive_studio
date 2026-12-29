@@ -14,27 +14,46 @@ import {
   type Edge,
   type Node,
 } from '@xyflow/react'
-import { CircuitBoard, CodeXml, ScanSearch, FlaskConical, UserRound, Boxes, Cpu } from 'lucide-react'
+import {
+  CircuitBoard,
+  CodeXml,
+  ScanSearch,
+  FlaskConical,
+  UserRound,
+  Boxes,
+  Cpu,
+  FileText,
+  ListChecks,
+} from 'lucide-react'
 import { edges, statusOf, type Entry, type Config, type Run } from '../src/domain.ts'
+import { compile, jobs, mainJob, stepsOf, type Job } from '../src/plan.ts'
 import type { CSSProperties } from 'react'
 export const clock = (t: string) => new Date(t).toLocaleTimeString('en-GB', { hour12: false })
-const palette: Record<string, [typeof CircuitBoard, string]> = {
-  manager: [CircuitBoard, '#a997ff'],
-  implementer: [CodeXml, '#52d5ba'],
-  reviewer: [ScanSearch, '#69afff'],
-  tester: [FlaskConical, '#edaf60'],
+type Kind = Job | 'you' | 'rtlgym'
+const palette: Record<Kind, [typeof CircuitBoard, string]> = {
+  plan: [CircuitBoard, '#a997ff'],
+  design: [CodeXml, '#52d5ba'],
+  review: [ScanSearch, '#69afff'],
+  verification: [FlaskConical, '#edaf60'],
+  documentation: [FileText, '#c3d17a'],
+  summary: [ListChecks, '#a997ff'],
+  custom: [Boxes, '#ed87ae'],
   you: [UserRound, '#a1b2c7'],
   rtlgym: [Cpu, '#7ad7ff'],
 }
-export function Icon({ id, size = 18 }: { id: string; size?: number }) {
-  const [Glyph, tone] = palette[id] ?? [Boxes, '#ed87ae']
+export const kindOf = (c: Config, id: string): Kind => (id === 'you' || id === 'rtlgym' ? id : mainJob(c, id))
+export function Icon({ job, size = 18 }: { job: Kind; size?: number }) {
+  const [Glyph, tone] = palette[job]
   return (
     <span className="glyph" style={{ '--tone': tone } as CSSProperties}>
       <Glyph size={size} />
     </span>
   )
 }
-type AgentNode = Node<{ title: string; role: string; status: string; chosen: boolean }, 'agent'>
+type AgentNode = Node<
+  { title: string; role: string; duties: string; kind: Kind; status: string; chosen: boolean },
+  'agent'
+>
 const directions = { t: Position.Top, b: Position.Bottom, l: Position.Left, r: Position.Right }
 // Keep handle geometry when streamed snapshots replace controlled node data.
 const measured = { width: 216, height: 98 }
@@ -47,16 +66,19 @@ const handles = Object.entries(directions).flatMap(([key, position]) =>
     y: key === 't' ? 0 : key === 'b' ? 98 : 49,
   })),
 )
-function Card({ id, data: d }: NodeProps<AgentNode>) {
+function Card({ data: d }: NodeProps<AgentNode>) {
   return (
-    <div className={'node ' + d.status + (d.chosen ? ' chosen' : '')} title={d.title + ' • ' + d.role}>
+    <div
+      className={'node ' + d.status + (d.chosen ? ' chosen' : '')}
+      title={[d.title, d.role, d.duties].filter(Boolean).join(' • ')}
+    >
       {Object.entries(directions).flatMap(([k, v]) =>
         ['target', 'source'].map((t) => (
           <Handle key={t + k} type={t as 'target' | 'source'} id={t + k} position={v} />
         )),
       )}
       <div className="node-line">
-        <Icon id={id} size={22} />
+        <Icon job={d.kind} size={22} />
         <div>
           <b>{d.title}</b>
           <small>{d.role}</small>
@@ -140,18 +162,26 @@ export function Graph({
   select: (a: string) => void
   pick: (s: number) => void
 }) {
-  const specialists = c.agents.filter((a) => a.id !== 'manager')
-  if (c.verification)
+  const plan = compile(c)
+  // The first agent sits on top next to you. The others follow in the order they start.
+  const team = c.steps
+    ? [...new Set(plan.flatMap((s) => (s.job === 'check' ? [] : [s.agent])))].map((id) =>
+        c.agents.find((a) => a.id === id)!,
+      )
+    : c.agents
+  const top = plan[0].agent
+  const specialists = team.filter((a) => a.id !== top)
+  if (c.verification && !c.steps)
     specialists.push(
       ...specialists.splice(
-        specialists.findIndex((a) => a.id === 'implementer'),
+        specialists.findIndex((a) => mainJob(c, a.id) === 'design'),
         1,
       ),
     )
   const cols = Math.max(3, specialists.length)
   const nodes: AgentNode[] = [
     { id: 'you', name: 'You + app', role: 'Local workspace' },
-    ...c.agents,
+    ...team,
     ...(c.verification
       ? [{ id: 'rtlgym', name: 'RTLGym', role: r?.mode === 'demo' ? 'Simulated checks' : 'Local verifier' }]
       : []),
@@ -174,6 +204,10 @@ export function Graph({
       data: {
         title: a.name,
         role: a.role,
+        duties: stepsOf(c, a.id)
+          .map((s) => jobs[s.job])
+          .join(', '),
+        kind: kindOf(c, a.id),
         status: a.id === 'you' ? 'local' : statusOf(r, a.id),
         chosen: a.id === agent,
       },
@@ -185,12 +219,19 @@ export function Graph({
     const key = host(e.from) + '/' + host(e.to)
     groups.set(key, [...(groups.get(key) ?? []), e])
   }
-  if (!r) {
-    const submitter = c.verification === 'popcount16' ? 'implementer' : 'tester'
-    if (c.verification) groups.set(submitter + '/rtlgym', [])
+  if (!r && c.steps) {
+    const owner = (id: string) => plan.find((s) => s.id === id)!.agent
+    for (const s of plan) {
+      for (const from of s.after.length ? s.after.map(owner) : ['you'])
+        if (from !== s.agent) groups.set(from + '/' + s.agent, [])
+      if (!plan.some((x) => x.after.includes(s.id))) groups.set(s.agent + '/you', [])
+    }
+  } else if (!r) {
+    const submitter = plan.find((s) => s.job === 'check')?.after[0]
+    if (submitter) groups.set(submitter + '/rtlgym', [])
     for (const a of c.agents)
-      for (const d of a.id === 'manager' ? ['you'] : a.after)
-        groups.set((c.verification && d === submitter ? 'rtlgym' : d) + '/' + a.id, [])
+      for (const d of a.id === top ? ['you'] : a.after)
+        groups.set((d === submitter ? 'rtlgym' : d) + '/' + a.id, [])
   }
   const links: Link[] = [...groups].map(([key, list]) => {
     const [source, target] = key.split('/')

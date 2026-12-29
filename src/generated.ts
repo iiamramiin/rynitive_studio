@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import { type Entry, type Project, type Run, type Snapshot, withBench } from './domain.ts'
+import { compile, lastReply, replyStep, stepName, type Stage } from './plan.ts'
 import { proposals } from './project.ts'
 import { Sources, hash } from './sources.ts'
 import { atomic } from './safety.ts'
@@ -15,23 +16,30 @@ function sources(r: Run, e: Entry): Output[] {
   const task = r.config.verification
   if (e.type === 'grade' && e.grade?.task === 'popcount16')
     return [{ file: 'popcount16.sv', content: e.grade.code }]
-  if (e.type !== 'reply' || e.agent === 'manager' || e.agent === 'reviewer') return []
-  if (withBench(task) && (e.agent === 'implementer' || e.agent === 'tester')) {
-    const top = task === 'custom' ? 'project_top' : 'led_blinker'
-    const name = (e.agent === 'tester' ? 'tb_' : '') + top
+  if (e.type !== 'reply') return []
+  const stage = replyStep(r, e)
+  if (!stage) return []
+  const name = stepName(r.config, stage)
+  if (stage.job === 'documentation') return [{ file: name + '.md', content: documentText(e.text) + '\n' }]
+  if (!['design', 'verification', 'custom'].includes(stage.job)) return []
+  const top = task === 'custom' ? 'project_top' : task
+  if (withBench(task) && stage.job !== 'custom') {
+    const module = (stage.job === 'verification' ? 'tb_' : '') + top
     const content = sourceBlock(e.text)
-    const matches = new RegExp('\\bmodule\\s+' + name + '\\b').test(content)
-    return [{ file: name + '.sv', content: matches ? content : '' }]
+    const matches = new RegExp('\\bmodule\\s+' + module + '\\b').test(content)
+    return [{ file: module + '.sv', content: matches ? content : '' }]
   }
   const result: Output[] = []
   for (const p of proposals(r, e)) {
     if (!p.file || !p.content) continue
-    const content = p.content
     const ext = p.file.split('.').at(-1)!
-    const hdl = ['sv', 'v', 'vhd'].includes(ext)
-    const file =
-      hdl && !p.file.startsWith('proposal.') ? p.file : e.agent + '-' + (p.origin.block + 1) + '.' + ext
-    result.push({ file, content })
+    // Only the graded steps own the task files. A quoted copy gets a name of its own.
+    const quoted =
+      !!task &&
+      ((p.file === top + '.sv' && stage.job !== 'design') ||
+        (p.file === 'tb_' + top + '.sv' && stage.job !== 'verification'))
+    const named = ['sv', 'v', 'vhd'].includes(ext) && !p.file.startsWith('proposal.') && !quoted
+    result.push({ file: named ? p.file : name + '-' + (p.origin.block + 1) + '.' + ext, content: p.content })
   }
   return result
 }
@@ -41,7 +49,12 @@ function documentText(text: string) {
 }
 function projectReport(r: Run, problems: string[]) {
   const last = r.events.at(-1)!
-  const latest = (id: string) => r.events.findLast((e) => e.type === 'reply' && e.agent === id)
+  const steps = compile(r.config)
+  const latest = (job: Stage['job']) =>
+    lastReply(
+      r,
+      steps.find((s) => s.job === job),
+    )
   const grade = r.events.findLast((e) => e.type === 'grade')
   const lines = [
     '# ' + r.config.name + ' · Run report',
@@ -56,17 +69,11 @@ function projectReport(r: Run, problems: string[]) {
   ]
   if (problems.length) lines.push('', '## File notices', '', ...problems.map((s) => '- ' + s))
   if (['failed', 'cancelled', 'paused'].includes(last.type)) lines.push('', last.text)
-  const review = latest('reviewer')
-  if (review && review.seq > (latest('implementer')?.seq ?? 0)) {
-    lines.push('', '## Design review', '', review.text)
-    const note = r.events.findLast((e) => e.type === 'review-note' && e.refs?.includes(review.seq))
-    if (note) lines.push('', note.text)
-  }
   if (r.config.verification) {
     lines.push('', '## RTLGym', '')
     const current =
-      grade?.refs?.[0] === latest('implementer')?.seq &&
-      (!withBench(r.config.verification) || grade?.refs?.[1] === latest('tester')?.seq)
+      grade?.refs?.[0] === latest('design')?.seq &&
+      (!withBench(r.config.verification) || grade?.refs?.[1] === latest('verification')?.seq)
     if (grade?.grade && current)
       lines.push(
         'Recorded submission · grade #' + grade.seq,
@@ -75,18 +82,32 @@ function projectReport(r: Run, problems: string[]) {
       )
     else lines.push('No RTLGym grade recorded for the current revision.')
   } else lines.push('', 'Text review only. No RTLGym checks.')
-  for (const a of r.config.agents) {
-    const reply = latest(a.id)
-    if (!reply) continue
-    if (a.id === 'manager') {
-      if (r.events.some((e) => e.type === 'reply' && e.agent === 'manager' && e.seq < reply.seq))
-        lines.push('', '## Manager summary', '', documentText(reply.text))
-    } else if (
-      !['implementer', 'reviewer', 'tester'].includes(a.id) &&
-      (/report|document|writer/i.test(a.name + ' ' + a.role) || /^```(?:md|markdown)\b/i.test(reply.text))
-    ) {
+  for (const step of steps) {
+    const reply = lastReply(r, step)
+    if (!reply || step.job === 'check') continue
+    // While correcting a prerequisite do not label an older downstream
+    // review or document as belonging to the new proposal.
+    if (
+      step.after.some((id) => {
+        const parent = steps.find((s) => s.id === id)
+        const entry = parent?.job === 'check' ? grade : lastReply(r, parent)
+        return entry && entry.seq > reply.seq
+      })
+    )
+      continue
+    const a = r.config.agents.find((x) => x.id === step.agent)!
+    if (step.job === 'review') {
+      lines.push('', '## Review · ' + a.name, '', reply.text)
+      const note = r.events.findLast((e) => e.type === 'review-note' && e.refs?.includes(reply.seq))
+      if (note) lines.push('', note.text)
+    } else if (step.job === 'summary')
+      lines.push('', '## ' + a.name + ' summary', '', documentText(reply.text))
+    else if (
+      step.job === 'documentation' ||
+      (step.job === 'custom' &&
+        (/report|document|writer/i.test(a.name + ' ' + a.role) || /^```(?:md|markdown)\b/i.test(reply.text)))
+    )
       lines.push('', '## ' + a.name, '', documentText(reply.text))
-    }
   }
   return lines.join('\n').replaceAll('\r\n', '\n') + '\n'
 }
@@ -121,14 +142,7 @@ export class GeneratedFiles {
     }
     try {
       const items = sources(r, e)
-      if (
-        e.type === 'reply' &&
-        !items.length &&
-        (e.agent === 'reviewer' ||
-          (e.agent === 'manager' &&
-            !r.events.some((x) => x.seq < e.seq && x.agent === 'manager' && x.type === 'reply')))
-      )
-        return
+      if (e.type === 'reply' && replyStep(r, e)?.job === 'plan') return
       if (e.type === 'paused' && !r.events.some((x) => x.type === 'reply')) return
       const files = new Sources(project.folder, this.protectedDirs)
       const owned: Record<string, Owner> = fs.existsSync(this.index)
@@ -159,7 +173,7 @@ export class GeneratedFiles {
         try {
           if (
             !content.trim() ||
-            (file !== 'report.md' && removed.test(content)) ||
+            (!file.endsWith('.md') && removed.test(content)) ||
             (/\.s?v$/i.test(file) && !/\bmodule\s+\w+[\s\S]*\bendmodule\b/.test(content))
           ) {
             this.problems.set(file, 'Skipped incomplete or redacted source ' + file + '.')

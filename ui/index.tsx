@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   ChevronRight,
@@ -40,11 +40,12 @@ import {
   type Mode,
   type Entry,
   label,
-  modelFor,
+  agentModel,
   statusOf,
   edges,
 } from '../src/domain.ts'
-import { Graph, Icon, clock } from './graph'
+import { Graph, Icon, clock, kindOf } from './graph'
+import { editableSteps, jobs, stepsOf, tidy } from '../src/plan.ts'
 import { Settings } from './settings'
 import '@xyflow/react/dist/style.css'
 import './style.css'
@@ -194,7 +195,7 @@ function App() {
           {e.grade.bench && (
             <section>
               <b>
-                Tester testbench{' '}
+                {label(config, events[(e.refs?.[1] ?? 0) - 1]?.agent ?? 'tester')} testbench{' '}
                 <span className={e.grade.bench.check.status}>{e.grade.bench.check.status}</span>
               </b>
               <pre>{e.grade.bench.check.detail}</pre>
@@ -644,7 +645,7 @@ function App() {
             {agent ? (
               <>
                 <div className="who">
-                  <Icon id={agent} size={26} />
+                  <Icon job={kindOf(config, agent)} size={26} />
                   <div>
                     <h3>{label(config, agent)}</h3>
                     <small>
@@ -659,9 +660,24 @@ function App() {
                     <dt>Status</dt>
                     <dd>{statusOf(r, agent)}</dd>
                     <dt>Live model</dt>
-                    <dd>{modelFor(config, agent)}</dd>
-                    <dt>Waits for</dt>
-                    <dd>{agentConfig.after.map((x) => label(config, x)).join(', ') || 'User task'}</dd>
+                    <dd>{agentModel(config, agent)}</dd>
+                    {tidy(editableSteps(config))
+                      .filter((x) => x.agent === agent)
+                      .map((x) => (
+                        <Fragment key={x.id}>
+                          <dt>{jobs[x.job]}</dt>
+                          <dd>
+                            Waits for{' '}
+                            {x.after
+                              .map((id) =>
+                                id === 'rtlgym'
+                                  ? 'RTLGym'
+                                  : label(config, editableSteps(config).find((y) => y.id === id)!.agent),
+                              )
+                              .join(', ') || 'your task'}
+                          </dd>
+                        </Fragment>
+                      ))}
                     <dt>Thread</dt>
                     <dd>{r?.threads[agent] ?? '—'}</dd>
                   </dl>
@@ -691,10 +707,14 @@ function App() {
                 <div className="eyebrow">Team</div>
                 {config.agents.map((a) => (
                   <button key={a.id} className="member" onClick={() => inspectAgent(a.id)}>
-                    <Icon id={a.id} />
+                    <Icon job={kindOf(config, a.id)} />
                     <div>
                       <b>{a.name}</b>
-                      <small>{a.role}</small>
+                      <small>
+                        {stepsOf(config, a.id)
+                          .map((x) => jobs[x.job])
+                          .join(', ') || 'Not used'}
+                      </small>
                     </div>
                     <ChevronRight />
                   </button>

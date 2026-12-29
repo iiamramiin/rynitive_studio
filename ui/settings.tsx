@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { X, Plus, Trash2, FilePlus2, Check } from 'lucide-react'
+import { X, Plus, Trash2, FilePlus2, Check, Workflow } from 'lucide-react'
 import { maxRetries, order, type Agent, type Project, type Config, settings, taskFor } from '../src/domain.ts'
+import { addAgent, explicit, jobs, mainJob, withVerification, withoutAgent } from '../src/plan.ts'
 import { Icon } from './graph'
+import { Steps } from './steps'
 export function Settings({
   project,
   close,
@@ -13,14 +15,19 @@ export function Settings({
   save: (c: Config) => Promise<boolean>
   importFile: () => Promise<string | undefined>
 }) {
-  const [c, set] = useState(project.config),
-    [index, choose] = useState(-1),
+  const [c, change] = useState(project.config),
+    [page, choose] = useState('project'),
     [error, warn] = useState('')
-  const a = c.agents[index]
+  const set = (next: Config) => {
+    change(next)
+    warn('')
+  }
+  const a = c.agents.find((x) => 'agent/' + x.id === page)
+  const duties = a ? explicit(c).steps.flatMap((s, i) => (s.agent === a.id ? [{ ...s, at: i + 1 }] : [])) : []
   const fixed = c.verification === 'popcount16' || c.verification === 'led_blinker'
   const update = (patch: Partial<Config>) => set({ ...c, ...patch })
   const edit = (patch: Partial<Agent>) =>
-    update({ agents: c.agents.map((agent) => (agent === a ? { ...a, ...patch } : agent)) })
+    update({ agents: c.agents.map((agent) => (agent === a ? { ...agent, ...patch } : agent)) })
   async function submit() {
     try {
       const parsed = settings.safeParse(c)
@@ -28,7 +35,7 @@ export function Settings({
         const issue = parsed.error.issues[0]
         if (issue.path[0] === 'agents' && issue.path[2] === 'model') {
           const position = Number(issue.path[1])
-          choose(position)
+          choose('agent/' + c.agents[position].id)
           throw Error(c.agents[position].name + ' · ' + issue.message)
         }
         throw Error('Check ' + issue.path.join(' / ') + '. ' + issue.message)
@@ -50,39 +57,38 @@ export function Settings({
         </header>
         <div className="fields">
           <nav>
-            <button className={a ? '' : 'on'} onClick={() => choose(-1)}>
+            <button className={page === 'project' ? 'on' : ''} onClick={() => choose('project')}>
               Project & task
             </button>
+            <button className={page === 'workflow' ? 'on' : ''} onClick={() => choose('workflow')}>
+              <Workflow />
+              Workflow steps
+            </button>
             <small>AGENTS</small>
-            {c.agents.map((b, i) => (
-              <button key={b.id} className={i === index ? 'on' : ''} onClick={() => choose(i)}>
-                <Icon id={b.id} size={16} />
+            {c.agents.map((b) => (
+              <button
+                key={b.id}
+                className={b === a ? 'on' : ''}
+                onClick={() => choose('agent/' + b.id)}
+                title={b.name}
+              >
+                <Icon job={mainJob(c, b.id)} size={16} />
                 <span>{b.name}</span>
               </button>
             ))}
             <button
               disabled={c.agents.length >= 8}
               onClick={() => {
-                update({
-                  agents: [
-                    ...c.agents,
-                    {
-                      id: 'worker-' + crypto.randomUUID().slice(0, 8),
-                      name: 'Specialist ' + (c.agents.length - 3),
-                      role: 'Specialist',
-                      prompt: 'Check the evidence and report any gaps.',
-                      after: ['manager'],
-                    },
-                  ],
-                })
-                choose(c.agents.length)
+                const next = addAgent(c)
+                set(next)
+                choose('agent/' + next.agents.at(-1)!.id)
               }}
             >
               <Plus />
-              Add specialist
+              Add agent
             </button>
           </nav>
-          <div className="form" key={a?.id ?? 'project'}>
+          <div className="form" key={page}>
             {a ? (
               <>
                 <label>
@@ -90,7 +96,7 @@ export function Settings({
                   <input value={a.name} maxLength={48} onChange={(e) => edit({ name: e.target.value })} />
                 </label>
                 <label>
-                  Role
+                  Role description
                   <input value={a.role} maxLength={48} onChange={(e) => edit({ role: e.target.value })} />
                 </label>
                 <div className="agent-model">
@@ -111,7 +117,7 @@ export function Settings({
                 </div>
                 <small>Leave blank to use the project default ({c.model}).</small>
                 <label>
-                  Responsibility & prompt
+                  Prompt
                   <textarea
                     value={a.prompt}
                     spellCheck
@@ -119,60 +125,38 @@ export function Settings({
                     onChange={(e) => edit({ prompt: e.target.value })}
                   />
                 </label>
-                {index !== 0 && (
-                  <>
-                    <b>Wait for results from</b>
-                    <div className="checks">
-                      {c.agents
-                        .filter((x) => x !== a)
-                        .map((x) => (
-                          <label key={x.id}>
-                            <input
-                              type="checkbox"
-                              checked={a.after.includes(x.id)}
-                              onChange={(e) =>
-                                edit({
-                                  after: e.target.checked
-                                    ? [...a.after, x.id]
-                                    : a.after.filter((y) => y !== x.id),
-                                })
-                              }
-                            />
-                            {x.name}
-                          </label>
-                        ))}
-                    </div>
-                  </>
-                )}
-                <p>
-                  <b>Workflow job · </b>
-                  {a.id === 'manager'
-                    ? 'Manager plans the work and writes the final report.'
-                    : a.id === 'implementer'
-                      ? 'Implementer writes and corrects the design.'
-                      : a.id === 'reviewer'
-                        ? 'Reviewer checks the design before testing. Assign your verification engineer to the Tester slot.'
-                        : a.id === 'tester'
-                          ? 'Tester handles verification and writes the testbench for paired RTLGym tasks.'
-                          : 'Specialist works from the selected prerequisites.'}{' '}
-                  Changing the name or role description keeps this job.
-                </p>
-                {index >= 4 && (
+                <b>Assigned steps</b>
+                <ul className="duties">
+                  {duties.map((s) => (
+                    <li key={s.id}>
+                      {s.at} · {jobs[s.job]}
+                    </li>
+                  ))}
+                  {!duties.length && <li>None. This agent does not take part yet.</li>}
+                </ul>
+                <div className="spread">
+                  <button onClick={() => choose('workflow')}>
+                    <Workflow />
+                    Change steps
+                  </button>
                   <button
+                    disabled={c.agents.length === 1}
                     onClick={() => {
-                      update({
-                        agents: c.agents
-                          .filter((b) => b !== a)
-                          .map((b) => ({ ...b, after: b.after.filter((id) => id !== a.id) })),
-                      })
-                      choose(-1)
+                      set(withoutAgent(c, a.id))
+                      choose('workflow')
                     }}
                   >
                     <Trash2 />
-                    Remove specialist
+                    Remove agent{duties.length ? ' and its steps' : ''}
                   </button>
-                )}
+                </div>
+                <p>
+                  The steps decide what this agent does. The name and role description only add context to the
+                  prompt.
+                </p>
               </>
+            ) : page === 'workflow' ? (
+              <Steps config={c} change={set} />
             ) : (
               <>
                 <label>
@@ -188,7 +172,7 @@ export function Settings({
                       className="verify-select"
                       value={c.verification ? 'rtlgym' : ''}
                       onChange={(e) =>
-                        update({ verification: e.target.value ? (c.verification ?? 'custom') : undefined })
+                        set(withVerification(c, e.target.value ? (c.verification ?? 'custom') : undefined))
                       }
                     >
                       <option value="">Text review only</option>
@@ -203,8 +187,8 @@ export function Settings({
                       value={fixed ? c.verification : ''}
                       onChange={(e) => {
                         const value = e.target.value
-                        if (value === 'popcount16' || value === 'led_blinker') update({ verification: value })
-                        else if (fixed) update({ verification: 'custom' })
+                        if (value === 'popcount16' || value === 'led_blinker') set(withVerification(c, value))
+                        else if (fixed) set(withVerification(c, 'custom'))
                       }}
                     >
                       <option value="">My own task</option>

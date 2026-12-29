@@ -184,7 +184,7 @@ test('a premature verification demand goes to the Tester without spending a desi
     assert.deepEqual(steps, ['manager', 'implementer', 'reviewer', 'tester', 'summary'])
     assert.equal(run.round, 0)
     const turns = run.events.filter((e) => e.type === 'handoff')
-    assert.match(turns[2].text, /before the Tester/i)
+    assert.match(turns[2].text, /before the testbench is written/i)
     assert.match(turns[3].text, /workflow role is Tester/i)
     assert.match(turns[3].text, /No correction used/i)
     assert.equal(run.events.filter((e) => e.grade).length, 1)

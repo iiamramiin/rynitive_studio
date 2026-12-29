@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { redact, redactTool } from './safety.ts'
 import fixtures from './pilot-fixtures.json' with { type: 'json' }
+import type { Job } from './plan.ts'
 import { graderLabel, withBench, type Verification, type Config, type Run } from './domain.ts'
 import { blinker, brokenBlinker, blinkBench, svFence } from './blinker.ts'
 
@@ -130,7 +131,7 @@ export function gradeSummary(g: Grade, seq: number, simulated: boolean) {
     ...(g.bench
       ? [
           'Testbench SHA-256 ' + g.bench.codeHash,
-          'Tester: ' + g.bench.check.status + ' / ' + g.bench.check.detail,
+          'Testbench: ' + g.bench.check.status + ' / ' + g.bench.check.detail,
         ]
       : []),
     g.engine,
@@ -142,7 +143,7 @@ export function gradeSummary(g: Grade, seq: number, simulated: boolean) {
     .join('\n')
 }
 export const fixtureFor = (c: Config) => c.fixture ?? (c.revisionDemo ? 'bug_width' : 'good_loop')
-export function pilotReply(step: string, r: Run) {
+export function pilotReply(job: Job, r: Run) {
   const sample = r.round ? 'good_loop' : fixtureFor(r.config)
   const grade = r.events.findLast((e) => e.type === 'grade')
   const simulated = r.mode === 'demo'
@@ -159,28 +160,27 @@ export function pilotReply(step: string, r: Run) {
       '\n' +
       record.checks.formal.detail
     : ''
-  const replies: Record<string, string> = {
-    manager:
-      'Return a combinational popcount16 module. Check 0, one-hot inputs and all 16 bits set. Require exhaustive equivalence.',
-    implementer: fixtures[sample],
-    reviewer: 'PASS\nThe five-bit accumulator represents all values from 0 through 16.',
-    tester: 'Expected by inspection: 0000 → 0, 0001 → 1, FFFF → 16.\n' + summary,
+  const replies: Partial<Record<Job, string>> = {
+    plan: 'Return a combinational popcount16 module. Check 0, one-hot inputs and all 16 bits set. Require exhaustive equivalence.',
+    design: fixtures[sample],
+    review: 'PASS\nThe five-bit accumulator represents all values from 0 through 16.',
+    verification: 'Expected by inspection: 0000 → 0, 0001 → 1, FFFF → 16.\n' + summary,
     summary: 'popcount16 · ' + summary,
   }
   if (r.config.verification === 'led_blinker') {
     return (
       (
         {
-          manager: 'Design one enabled blinker. Check exact timing, pause, resume and synchronous reset.',
-          implementer: svFence(!r.round && r.config.revisionDemo ? brokenBlinker : blinker),
-          reviewer: 'PASS\nProceed to independent timing tests. Scripted review only.',
-          tester: svFence(blinkBench),
+          plan: 'Design one enabled blinker. Check exact timing, pause, resume and synchronous reset.',
+          design: svFence(!r.round && r.config.revisionDemo ? brokenBlinker : blinker),
+          review: 'PASS\nProceed to independent timing tests. Scripted review only.',
+          verification: svFence(blinkBench),
           summary: 'led_blinker · ' + summary + '\n' + (record?.bench?.check.detail ?? ''),
-        } as Record<string, string>
-      )[step] ?? 'Scripted specialist response.'
+        } as Partial<Record<Job, string>>
+      )[job] ?? 'Scripted specialist response.'
     )
   }
-  return replies[step] ?? 'Scripted specialist response.'
+  return replies[job] ?? 'Scripted specialist response.'
 }
 export function demoBlinker(reply: string, bench: string) {
   const code = sourceBlock(reply),

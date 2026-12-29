@@ -14,7 +14,8 @@ import {
   settings,
   statuses,
   label,
-  modelFor,
+  defaults,
+  type Config,
 } from './domain.ts'
 
 export function markdown(r: Run) {
@@ -41,7 +42,7 @@ export function markdown(r: Run) {
         ...(r.mode !== 'live'
           ? ['Model: scripted']
           : r.config.agents.some((agent) => agent.model)
-            ? r.config.agents.map((agent) => agent.name + ' model: ' + modelFor(r.config, agent.id))
+            ? r.config.agents.map((agent) => agent.name + ' model: ' + (agent.model ?? r.config.model))
             : ['Model: ' + r.config.model]),
       ].join('\n'),
     ),
@@ -83,7 +84,7 @@ export function markdown(r: Run) {
       '',
       ...(e.grade ? ['Extracted candidate · ' + e.grade.codeHash, '', literal(e.grade.code), ''] : []),
       ...(e.grade?.bench
-        ? ['Tester source · ' + e.grade.bench.codeHash, '', literal(e.grade.bench.code), '']
+        ? ['Testbench source · ' + e.grade.bench.codeHash, '', literal(e.grade.bench.code), '']
         : []),
     ]),
   ].join('\n')
@@ -91,7 +92,11 @@ export function markdown(r: Run) {
 
 // 0.4.0 validates project.config strictly at startup. Keep optional overrides
 // beside it in the project list. Run journals retain the exact model snapshot.
-type SavedProject = Project & { agentModels?: Record<string, string>; correctionRetries?: number }
+type SavedProject = Project & {
+  workflow?: Pick<Config, 'steps' | 'agents'>
+  agentModels?: Record<string, string>
+  correctionRetries?: number
+}
 function projectForDisk(p: Project): SavedProject {
   const agentModels: Record<string, string> = {}
   const agents = p.config.agents.map(({ model, ...agent }) => {
@@ -99,7 +104,12 @@ function projectForDisk(p: Project): SavedProject {
     return agent
   })
   const saved: SavedProject = { ...p, config: { ...p.config, agents } }
-  if (Object.keys(agentModels).length) saved.agentModels = agentModels
+  if (p.config.steps) {
+    saved.workflow = { steps: p.config.steps, agents: p.config.agents }
+    delete saved.config.steps
+    // Version 0.4.0 only understands its original four roles.
+    saved.config.agents = defaults(p.config.name).agents
+  } else if (Object.keys(agentModels).length) saved.agentModels = agentModels
   if (p.config.retries > 3) {
     saved.correctionRetries = p.config.retries
     saved.config.retries = 3
@@ -121,8 +131,12 @@ export class Store {
     const f = path.join(dir, 'projects.json')
     if (fs.existsSync(f)) {
       const saved: SavedProject[] = JSON.parse(fs.readFileSync(f, 'utf8'))
-      this.projects = saved.map(({ agentModels, correctionRetries, ...p }) => {
+      this.projects = saved.map(({ workflow, agentModels, correctionRetries, ...p }) => {
         id.parse(p.id)
+        if (workflow) {
+          p.config.agents = workflow.agents
+          p.config.steps = workflow.steps
+        }
         if (correctionRetries !== undefined) p.config.retries = correctionRetries
         if (agentModels !== undefined) {
           if (!agentModels || typeof agentModels !== 'object' || Array.isArray(agentModels))
@@ -130,8 +144,10 @@ export class Store {
           for (const agent of p.config.agents)
             if (Object.hasOwn(agentModels, agent.id)) agent.model = agentModels[agent.id]
         }
-        order(settings.parse(p.config))
-        return p
+        // Parsed settings keep one key order, so a reopened project still matches its runs.
+        const config = settings.parse(p.config)
+        order(config)
+        return { ...p, config }
       })
     }
     const skipped: string[] = []

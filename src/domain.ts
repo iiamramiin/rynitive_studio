@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import { operation, type Result } from './project.ts'
+import { stepSchema, editableSteps } from './plan.ts'
+export { order, withBench } from './plan.ts'
 import metadata from '../package.json' with { type: 'json' }
 
 export const appName = metadata.productName
 export const ledTask =
   'Create a SystemVerilog LED blinker from scratch. Module led_blinker has one-bit inputs clk, rst_n, enable and output led. Integer parameter HALF_PERIOD defaults to 4 and supports positive values including 1. On a rising clock edge a low synchronous reset clears the count and turns the LED off, even when paused. Toggle after exactly HALF_PERIOD enabled edges. Hold count and LED while disabled. Use one clock. Test periods 1, 3 and 4, reset priority, exact timing, pause before a toggle and resume.'
 export type Verification = 'popcount16' | 'led_blinker' | 'custom'
-export const withBench = (v?: Verification) => v === 'led_blinker' || v === 'custom'
 export const taskFor = (c: Config) =>
   c.verification === 'led_blinker' ? ledTask : c.verification === 'popcount16' ? pilotTask : c.task
 export const pilotTask =
@@ -30,7 +31,8 @@ export const settings = z
   .object({
     name,
     task: z.string().trim().min(1).max(16000),
-    agents: z.array(agent).min(4).max(8),
+    agents: z.array(agent).min(1).max(8),
+    steps: z.array(stepSchema).min(1).max(24).optional(),
     minutes: z.number().int().min(1).max(120),
     retries: z.number().int().min(0).max(maxRetries),
     manual: z.boolean(),
@@ -86,35 +88,6 @@ export function defaults(name: string): Config {
     ],
   }
 }
-export function order(c: Config): string[] {
-  const all = c.agents.map((a) => a.id),
-    done: string[] = []
-  const required = ['manager', 'implementer', 'reviewer', 'tester']
-  if (
-    new Set(all).size !== all.length ||
-    required.some((x) => !all.includes(x)) ||
-    all.some((x) => ['you', 'app', 'summary', 'rtlgym'].includes(x) || Object.hasOwn(Object.prototype, x))
-  )
-    throw Error('Invalid role IDs.')
-  for (const a of c.agents) {
-    if (a.id === 'manager' ? a.after.length : !a.after.length)
-      throw Error('Each specialist needs a prerequisite. The manager starts first.')
-    if (new Set(a.after).size !== a.after.length) throw Error('Duplicate prerequisite.')
-  }
-  while (done.length < all.length) {
-    const next = c.agents.find((a) => !done.includes(a.id) && a.after.every((x) => done.includes(x)))
-    if (!next) throw Error('Dependencies contain a cycle or missing role.')
-    done.push(next.id)
-  }
-  function needs(at: string, source: string): boolean {
-    return c.agents.find((a) => a.id === at)!.after.some((x) => x === source || needs(x, source))
-  }
-  if (!needs('reviewer', 'implementer') || !needs('tester', 'reviewer'))
-    throw Error('Review must follow implementation and testing must follow review.')
-  if (c.verification)
-    done.splice(done.indexOf(withBench(c.verification) ? 'tester' : 'implementer') + 1, 0, 'rtlgym')
-  return [...done, 'summary']
-}
 export type Mode = 'demo' | 'live' | 'pilot'
 export const statuses = ['running', 'approval', 'paused', 'failed', 'completed', 'cancelled'] as const
 export type Status = (typeof statuses)[number]
@@ -143,6 +116,7 @@ export type EventType =
   | 'review-note'
   | 'decision'
 export type Entry = {
+  stepId?: string
   seq: number
   time: string
   type: EventType
@@ -170,6 +144,7 @@ export type Run = {
   events: Entry[]
   status: Status
   step: number
+  skip?: string[]
   round: number
   threads: Record<string, string>
   pending?: { clientId: string; thread: string; turn?: string }
@@ -180,10 +155,10 @@ export type Run = {
   // Sequence number of a review whose verdict the owner still has to choose.
   decision?: number
 }
-export const roleId = (step: string) => (step === 'summary' ? 'manager' : step)
-export function modelFor(config: Config, step: string) {
-  return config.agents.find((agent) => agent.id === roleId(step))?.model ?? config.model
-}
+export const agentModel = (config: Config, id: string) =>
+  config.agents.find((a) => a.id === id)?.model ?? config.model
+export const modelFor = (config: Config, step: string) =>
+  agentModel(config, editableSteps(config).find((s) => s.id === step)?.agent ?? step)
 export const graderLabel = (grade: NonNullable<Entry['grade']>) =>
   'Grader version: ' + (grade.graderVersion ?? 'not recorded')
 // Display a fallback on historical entries without rewriting their journals.

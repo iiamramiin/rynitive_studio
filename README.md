@@ -1,6 +1,6 @@
 # Rynitive Studio · Windows 0.4.0
 
-Rynitive Studio coordinates a Manager, Implementer, Reviewer, Tester and up to four additional specialists. Each role in a Live run uses its own local Codex thread. Studio passes the public output of completed turns to later roles. Start with Demo to explore the workflow offline.
+Rynitive Studio runs a team of up to eight agents. You decide what each one does: planning, RTL design, verification, review, documentation or other work, in the order you choose. Each agent in a Live run uses its own local Codex thread. Studio passes the public output of completed turns to later roles. Start with Demo to explore the workflow offline.
 
 [Capabilities and verification status](CAPABILITIES.md) · [Architecture](ARCHITECTURE.md)
 
@@ -19,7 +19,7 @@ To relocate the application, close it and move the whole `release\Rynitive Studi
 1. Use a local Windows 11 x64 account and allow about 1 GB for the extracted program, plus space for run history. Extract the entire Windows ZIP to a private local folder. Keep the EXE, DLLs, locales and resources together.
 2. Open the extracted **Rynitive Studio** folder and double-click `Rynitive Studio.exe`. The portable build includes Electron 45.8.2 and Codex CLI 0.180.0. No Node.js, global Codex login or API credentials are needed for this build. There is no installer, updater or Rynitive Studio code-signing certificate. If Windows or organizational policy blocks the program, stop and use a trusted source build when permitted.
 3. Start with **Counter lab → Run demo**. All demo replies are scripted and tagged. Demo does not use your plan. The initial Counter lab directory is inside the local application data folder. Click **+**, name a project and choose a local folder for your own tab.
-4. Click **Configure**. Edit the task, name, time limit, correction budget, model or per-handoff approval. Select an agent to edit its name, role, prompt and dependencies. Save changes before launching. Use **Add specialist** for another reader. The counter demo uses a fixed example even when you change the task.
+4. Click **Configure**. Edit the task, name, time limit, correction budget, model or per-handoff approval. Select an agent to edit its name, role description and prompt. [Workflow steps](#assign-the-work) decide who does what. Save changes before launching. Use **Add agent** for another reader. The counter demo uses a fixed example even when you change the task.
 5. To attach context, use **Append project source**. Review the appended plain text before saving. Supported UTF-8 file extensions include .v, .vh, .sv, .svh, .vhd, .vhdl, .py, .c, .cpp, .h, .rs, .ts, .js, .md and .txt. The file must be a regular, unlinked file under the selected project, at most 12,000 bytes. Studio adds it as a labeled code block. Keep the fence lines, because they protect RTL from the secret filter. The combined task limit is 16,000 characters. Never include secrets or source you cannot share.
 
 Right-click an underlined word in an editable task or agent prompt to see spelling suggestions. Choose a suggestion to replace the word. Suggestions depend on the available dictionary. The source editor and terminal keep spellchecking off.
@@ -38,9 +38,47 @@ Choosing an example displays its fixed brief and keeps your own task text. Choos
 
 The older 0.4.0 package can read the project list and uses the project default for every agent. It may skip newer runs with individual model settings. Open those runs in the updated app.
 
-Renaming an agent keeps its workflow job. Put the RTL designer in **Implementer**, the design inspector in **Reviewer**, and the verification engineer in **Tester**. Use **Add specialist** for a documentation writer and select the Tester as a prerequisite to include the latest checks. The Manager closes the run.
+## Assign the work
 
-The Reviewer inspects the design before testing. A PASS lets testing begin. A REVISE for an implementation problem should identify the specific fault with `RTL defect:`. Studio forwards premature requests for missing testbenches or results to the Tester with a **review-note**. This leaves the correction budget intact and makes no claim about verification.
+**Configure → Workflow steps** lists the work in order. Each step has one responsibility and one agent. An agent can own several steps, such as planning first and reviewing later. Names and role descriptions never decide what an agent does.
+
+| Responsibility | What the agent returns |
+| --- | --- |
+| Planning | A short plan and acceptance criteria |
+| RTL design | The design file |
+| Verification / testbench | The self-checking testbench |
+| Review | PASS or REVISE on the work before it |
+| Documentation | A Markdown document, saved as `documentation.md` |
+| Summary | A closing report of results and limits |
+| Other work | Anything else. Labeled source blocks are saved as files. |
+
+For the usual flow, open **Start from a template** and choose **Design, verify, review, document**:
+
+Manager → RTL Designer → DV Engineer → RTLGym → Manager review → Documenter
+
+The other template reviews the design before the testbench is written. A template replaces the team and steps in the dialog and keeps the models you chose. Nothing changes until you click **Save workflow**.
+
+1. Pick a responsibility and an agent for each step. Use the arrows to change the order, **Add step** for more work and **Add agent** for another person on the team.
+2. The line above the list shows the resulting order. If a plan cannot run, it explains the problem instead, and **Save workflow** refuses it.
+3. Clear **Run the steps one after another** to choose which results each step waits for. Steps run one at a time. When several are ready, the higher one in the list goes first.
+4. **Add step instructions** gives extra guidance for a single step.
+
+**RTLGym** runs as soon as its input is ready. It needs exactly one RTL design step and, for LED and custom tasks, exactly one testbench step after it. With RTLGym off, steps that wait for its checks wait for the testbench instead.
+
+### Who corrects a problem
+
+- **A failed RTLGym check** goes to the agent whose file is wrong. A weak or broken testbench goes to the testbench step. Everything else goes to the RTL design step.
+- **A review that says REVISE** goes to the work it names with `RTL defect:`, `Testbench defect:` or `Document defect:`. Without a label it goes to the design. **Send corrections to** fixes the target instead.
+- **A review that asks for test results too early** costs no correction. Studio adds a **review-note** and passes the request to whoever tests next.
+- **A review after a passed check** cannot undo the result of Popcount16 or LED Blinker, because those are checked against an independent reference. Studio records the disagreement. Custom tasks have no reference, so a later review can still send their work back.
+
+After a correction, only the steps that depend on it run again. A project that still uses the old fixed roles repeats every later step, as before. Both kinds of correction share the **Correction retries** limit.
+
+### Existing projects
+
+Older projects open unchanged and run in the same order as before. The dialog shows their four fixed roles as steps. Studio stores explicit steps when you first change a step, add or remove an agent, or apply a template. If you renamed the old roles, check the responsibilities first. For example, an agent called Documenter in the old Tester role still writes the testbench until you change it.
+
+An older 0.4.0 package still opens these projects, but shows its own default team and skips runs that used steps. Its edits to the team have no effect in the updated app.
 
 ## Project files and terminal
 
@@ -54,17 +92,19 @@ Run a workflow in the folder you chose for its project. **Project files → Expl
 | LED Blinker | `led_blinker.sv`, `tb_led_blinker.sv` and `report.md` |
 | Popcount16 | `popcount16.sv` and `report.md` |
 | Text review | Recognized source blocks and `report.md` |
+| A Documentation step | Also `documentation.md` |
+| An Other work step | Also its labeled source blocks |
 
 Studio updates its own files after corrections. If a file already existed or you changed it, Studio preserves it and tries a second name such as `project_top.generated.sv`. If both files are protected, Studio shows a notice and retains the reply in the timeline. When there are two versions of a module, compile only the one you intend to use. An unsaved editor draft stays open during refresh.
 
-The project report includes the current status, design review, available grade, documentation from report specialists and final Manager summary. A failure can leave a partial report. **Report** on the timeline opens the separate private execution history. No older runs are exported on startup. To recover an older design, select its Implementer reply and choose **Review source**.
+The project report includes the current status, reviews, available grade, documentation and final summary. A failure can leave a partial report. **Report** on the timeline opens the separate private execution history. No older runs are exported on startup. To recover an older design, select the RTL design reply and choose **Review source**.
 
 ### Editing and reviewing files
 
 1. Select your project tab, then **Project files** beside the account indicator. **Explorer** lists supported sources and folders. Select a file or choose **New source** and enter a project-relative name such as `rtl/counter.sv` in an existing folder.
 2. Edit Verilog, SystemVerilog, VHDL, Python or another supported text file. **Ctrl+F** searches and **Ctrl+S** opens **Review save**. **Reload** asks before discarding a draft. Unsaved drafts live in memory.
 3. Compare both full versions. Color marks the changed span. Choose **Reject** to back out or **Approve change** and **Save file** in the Windows prompt. A replacement overwrites the whole file. Keep backups. Reopen and review if another editor changed the source.
-4. To try agent suggestions, open a completed Demo in **Run history**. Select an Implementer reply in the timeline and choose **Review source**, or open **Project files → Run proposals**. Match the proposal to the accepted grade and check the target path. Choose **Preview change** if prompted. If **Review new file** or **Review full replacement** is already visible, you are viewing the comparison. Earlier revisions may contain defects.
+4. To try agent suggestions, open a completed Demo in **Run history**. Select an RTL design reply in the timeline and choose **Review source**, or open **Project files → Run proposals**. Match the proposal to the accepted grade and check the target path. Choose **Preview change** if prompted. If **Review new file** or **Review full replacement** is already visible, you are viewing the comparison. Earlier revisions may contain defects.
 5. In the bottom panel select [PowerShell](#interactive-powershell) for your own commands. [Read-only](#read-only-powershell) keeps the five reviewed operations for saved project files and agent suggestions. Use **Terminal** at the top right to show or hide the panel.
 
 ### Interactive PowerShell
@@ -103,14 +143,14 @@ The editor accepts UTF-8 up to 512 KiB with consistent LF or CRLF endings. It pr
 1. Click **+**, enter a project name and click **Choose folder**. Create or select a separate directory for the project. Click **Select Folder**. This opens the workflow settings without importing files.
 2. Under **Project & task → Example Projects**, select **LED Blinker** and click **Save workflow**. The fixed brief starts with the specification alone. Studio preserves your task text and local files.
 3. For **Live** or **Pilot**, complete [worker setup](#set-up-real-rtlgym-checks) once for this worker version. Choose **Live > Run live** to have Codex create both files. Review the [plan requirements](#plus-only-live-use) and confirm the native prompt only if they are met. **Pilot** uses scripted files and the real worker. **Demo** simulates both.
-4. The Manager plans, the Implementer proposes `led_blinker.sv`, the Reviewer checks it and the Tester writes `tb_led_blinker.sv`. The worker checks both before the Manager summarizes. **Grade** shows both source hashes, grader version, independent tests and formal result. A failing design goes back to the Implementer. A weak test goes back to the Tester. The shared retry limit applies.
+4. With the default team, the Manager plans, the Implementer proposes `led_blinker.sv`, the Reviewer checks it and the Tester writes `tb_led_blinker.sv`. The worker checks both before the Manager summarizes. You can [assign the work](#assign-the-work) differently. **Grade** shows both source hashes, grader version, independent tests and formal result. A failing design goes back to its designer. A weak test goes back to whoever wrote the testbench. The shared retry limit applies.
 5. Open **Project files → Explorer**. Select `led_blinker.sv`, `tb_led_blinker.sv` or `report.md`. **Run proposals** still lets you review the verified pair and choose a different target. A proposal that already matches disk opens directly.
 
 The simulation default is four enabled edges per toggle. The independent cocotb tests exercise reset, pause, resume and exact timing. The random test ends with 4,096 consecutive clocks without reset. Yosys compares 16 steps at `HALF_PERIOD=4` with reset active on the first step. This bound leaves longer traces and other parameter values outside the proof. The agent testbench must also pass the reference and catch a broken version that ignores enable.
 
 ## Other custom projects
 
-Choose **My own task** under **Example Projects** and **RTLGym verification** under **Verification**. Describe ports, behavior and test cases in **Task**. This Live workflow expects one synthesizable `project_top` and a self-checking `tb_project_top`. The worker uses RTLGym checks and tool runners for Icarus, Verilator and Yosys. Success means the generated bench ran and the required tool checks passed. There is no independent reference or formal proof for custom tasks. Review the tests for coverage. The worker accepts SystemVerilog source in the role replies. It never loads project Python, shell commands or local test scripts. The report and source hashes refer to the original submission.
+Choose **My own task** under **Example Projects** and **RTLGym verification** under **Verification**. Describe ports, behavior and test cases in **Task**. This Live workflow expects one synthesizable `project_top` and a self-checking `tb_project_top`. The worker uses RTLGym checks and tool runners for Icarus, Verilator and Yosys. Success means the generated bench ran and the required tool checks passed. There is no independent reference or formal proof for custom tasks. Review the tests for coverage. The worker accepts SystemVerilog source from the RTL design and testbench steps. It never loads project Python, shell commands or local test scripts. The report and source hashes refer to the original submission.
 
 ### Write the complete logic
 
@@ -136,7 +176,7 @@ The worker removes comments before passing the design to the tools. The pinned e
 | Pilot | Scripted, with selected RTLGym fixture | Local Linux worker | None |
 | Live | Codex via the authorized ChatGPT plan | Local Linux worker when the benchmark is selected | Requires native confirmation on every start or resume |
 
-**Pilot** is available for popcount16 and LED blinker. Starting designs apply to Demo and Pilot. Live asks Codex for the implementation. Studio records a digest of the public proposal, the exact extracted SystemVerilog, its SHA-256, diagnostics and check results. A failed check can send the evidence back to the Implementer under the shared correction budget. Once a proposal passes, the Reviewer can disagree but cannot overrule the grade. Studio records the disagreement as a **review-note**, tells the Manager and spends no correction. The final Manager handoff includes the accepted result. Read the Grade event for measured evidence. A model summary is a separate public reply.
+**Pilot** is available for popcount16 and LED blinker. Starting designs apply to Demo and Pilot. Live asks Codex for the implementation. Studio records a digest of the public proposal, the exact extracted SystemVerilog, its SHA-256, diagnostics and check results. A failed check can send the evidence back to the responsible agent under the shared correction budget. Once a benchmark proposal passes, a review can disagree but cannot overrule the grade. Studio records the disagreement as a **review-note** and spends no correction. Later handoffs include the accepted result. Read the Grade event for measured evidence. A model summary is a separate public reply.
 
 ### Set up real RTLGym checks
 
@@ -163,7 +203,7 @@ npm.cmd run build:rtl
 npm.cmd run test:rtl
 ```
 
-The worker has no project mounts, host credentials or network access. It receives the public Implementer reply and, for LED or custom projects, the Tester reply on stdin. Built-in benchmarks include independent reference RTL and tests in the image. Preflight runs before the first Pilot or benchmark Live handoff. A missing worker, timeout, inconclusive result or missing required proof pauses the run. Fix the cause and select **Resume**. A confirmed failure counts even when another check could not finish. For example, formal cannot check a design with latches, but the latches fail synthesis and go back to the Implementer. A pending check reuses the saved proposal. No correction is charged for an infrastructure problem. A preflight has a 30-second deadline. Grading uses the shorter of the configured turn limit and five minutes. Docker never pulls a missing image at run time.
+The worker has no project mounts, host credentials or network access. It receives the public RTL design reply and, for LED or custom projects, the testbench reply on stdin. Built-in benchmarks include independent reference RTL and tests in the image. Preflight runs before the first Pilot or benchmark Live handoff. A missing worker, timeout, inconclusive result or missing required proof pauses the run. Fix the cause and select **Resume**. A confirmed failure counts even when another check could not finish. For example, formal cannot check a design with latches, but the latches fail synthesis and go back to the designer. A pending check reuses the saved proposal. No correction is charged for an infrastructure problem. A preflight has a 30-second deadline. Grading uses the shorter of the configured turn limit and five minutes. Docker never pulls a missing image at run time.
 
 ## Plus-only live use
 
@@ -172,7 +212,7 @@ The worker has no project mounts, host credentials or network access. It receive
 1. Click **Continue with ChatGPT** and confirm the native prompt. The default browser opens OpenAI authorization. Sign in, confirm the correct account and workspace, and allow ChatGPT plan usage. Return to the app after the loopback callback. A firewall must permit a temporary listener on 127.0.0.1. The attempt expires after three minutes.
 2. Check for **Plan authorized**. This confirms saved OAuth permission only. If consent is declined, unavailable, or incomplete, stop and resolve the displayed error. The app keeps a single registration bound to one identity and workspace. **Reconnect** uses the same registration. Sign out stops local access and attempts remote session revocation. If revocation is unconfirmed, disconnect Rynitive Studio in ChatGPT Settings.
 3. Check app credit settings after registration. Choose **Live → Run live**, review the data disclosure, then confirm only if the settings are correct. This is also required on live resume. The next-run switch resets to Demo on launch. The badge on the graph identifies the actual selected run independently.
-4. **Configure → Project & task → Default Live model** sets the project default. For a different model, select an agent or specialist in the sidebar, enter a supported model ID in **Live model** and click **Save workflow**. Clear the field or choose **Use default** to inherit the project setting. The Manager uses its model for both planning and the final summary. Demo and Pilot remain scripted. Model availability depends on your account.
+4. **Configure → Project & task → Default Live model** sets the project default. For a different model, select an agent in the sidebar, enter a supported model ID in **Live model** and click **Save workflow**. Clear the field or choose **Use default** to inherit the project setting. An agent uses its model for all of its steps. Demo and Pilot remain scripted. Model availability depends on your account.
 5. If an error happens before a step is sent, such as a sign-in, network, limit or App Server problem, the run pauses. Fix the cause and select **Resume** to continue from the saved handoff. After a step is sent, an authorization, scope, model, policy or limit error ends the run. There is no API key setting, credit purchase, fallback, limit bypass or automatic resubmission of a failed turn. For a usage or availability error, check Usage and wait for availability. Do not retry sign-in to clear a usage limit. Cancellation cannot undo allowance already consumed.
 
 ### Check one saved Live reply
@@ -197,12 +237,12 @@ Verify the following before treating live integration as proven.
 
 ## Graph and workflow
 
-Before launch, dashed lines show prerequisites. During a run, arrows show app handoffs, public replies, commentary, submissions and grade events. Purple marks outgoing requests and green marks responses. The local node groups You and Rynitive Studio. Sender and recipient describe the app's routing. Each reply reaches the Manager through the workflow. The final summary prompt includes the collected results.
+Before launch, dashed lines show prerequisites. During a run, arrows show app handoffs, public replies, commentary, submissions and grade events. Purple marks outgoing requests and green marks responses. The local node groups You and Rynitive Studio. Sender and recipient describe the app's routing. Each reply goes to whoever needs it next. In a project that still uses the old fixed roles, it goes to the Manager. Every prompt includes the results that its step depends on.
 
 - Click a timestamp, arrow, event or agent. Each route groups repeated events and displays its latest timestamp and count. Selecting an older message in the log displays its timestamp on the map. The inspector provides exact UTC times, inputs and available thread, turn and result references. The log displays local time. Streaming text is provisional and excluded from durable history until a public item or reply is accepted.
 - **Timeline** shows milestones and messages. **Event log** includes lifecycle details. **Report** regenerates the selected Markdown file and reveals it in Explorer. The run picker reopens historical configuration snapshots. Choose **New workflow** for current project settings.
-- The manager plans first and summarizes last. A stable topological order serializes ready roles. Every specialist needs a path from the manager. Implementation must precede review, which precedes testing. Invalid dependencies are rejected. A design correction repeats the Implementer and subsequent roles, including any specialists in that sequence. Requests for pending verification go to the Tester. Review comments cannot overrule a passing grade for the same proposal.
-- **Configure → Correction retries** allows 0–10 corrections after the initial attempt. The default stays at 1. The Reviewer and RTLGym share this budget. Transport errors never trigger automatic retries. Older 0.4.0 builds read at most three corrections from the project list.
+- The steps run one at a time in the order shown under **Workflow steps**. A step starts after every step it waits for. Studio rejects missing agents, unknown steps, cycles and a testbench that does not wait for the design.
+- **Configure → Correction retries** allows 0–10 corrections after the initial attempt. The default stays at 1. Reviews and RTLGym share this budget. Transport errors never trigger automatic retries. Older 0.4.0 builds read at most three corrections from the project list.
 - Each turn has a 1–120 minute deadline, default 30. Setup RPCs have a separate 30-second deadline. **Cancel** requests interruption when a turn ID is known and stops the workflow. Paused and approval states require deliberate action. A finished, cancelled or failed run is terminal. Launching another run starts a new history and new threads.
 
 ## Recovery and storage

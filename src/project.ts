@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Entry, Run } from './domain.ts'
+import { replyStep } from './plan.ts'
 export const languages: Record<string, string> = {
   sv: 'SystemVerilog',
   svh: 'SystemVerilog',
@@ -82,16 +83,19 @@ export function proposals(run: Run | undefined, e: Entry): Proposal[] {
     const event = run.events.findLast((x) => x.grade?.bench && x.grade.verdict === 'passed')
     if (event?.grade?.bench) {
       const pos = event.refs?.indexOf(e.seq)
-      if (pos !== 0 && pos !== 1) return []
-      const top = event.grade.task === 'led_blinker' ? 'led_blinker' : 'project_top'
-      return [
-        {
-          origin: { run: run.id, seq: e.seq, block: 0 },
-          by: by + ' / ' + (event.source === 'demo' ? 'simulated ' : '') + 'grade #' + event.seq,
-          file: (pos === 0 ? '' : 'tb_') + top + '.sv',
-          content: pos === 0 ? event.grade.code : event.grade.bench.code,
-        },
-      ]
+      if (pos === 0 || pos === 1) {
+        const top = event.grade.task === 'led_blinker' ? 'led_blinker' : 'project_top'
+        return [
+          {
+            origin: { run: run.id, seq: e.seq, block: 0 },
+            by: by + ' / ' + (event.source === 'demo' ? 'simulated ' : '') + 'grade #' + event.seq,
+            file: (pos === 0 ? '' : 'tb_') + top + '.sv',
+            content: pos === 0 ? event.grade.code : event.grade.bench.code,
+          },
+        ]
+      }
+      // Older attempts and quoted code are not proposals. Other work can add its own files.
+      if (replyStep(run, e)?.job !== 'custom') return []
     }
   }
   const add = (item: Partial<Proposal>) =>

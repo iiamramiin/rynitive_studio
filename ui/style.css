@@ -970,6 +970,103 @@ input[type='checkbox'] {
 .form p {
   margin: 12px 0 18px;
 }
+.plan ol,
+.duties {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+.duties li {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 3px 0;
+}
+.flow {
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #10161e;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.flow b {
+  color: var(--text);
+}
+.flow.error {
+  color: var(--red);
+}
+.step {
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.step-main {
+  display: grid;
+  grid-template-columns: 27px 16px minmax(0, 1.2fr) minmax(0, 1fr) repeat(3, 34px);
+  align-items: center;
+  gap: 8px;
+}
+.step-main button {
+  padding: 8px 0;
+}
+.step-main select {
+  width: 100%;
+  max-width: none;
+}
+.step-line select {
+  flex: 1;
+  max-width: none;
+}
+.step fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+}
+.step legend,
+.step summary,
+.step fieldset label,
+.step .step-line {
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.step legend,
+.step summary {
+  color: var(--muted);
+}
+.step fieldset label,
+.step .step-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.step .step-line {
+  gap: 10px;
+  margin-top: 10px;
+}
+.step summary {
+  cursor: pointer;
+  margin-top: 8px;
+}
+.step textarea {
+  min-height: 56px;
+  margin-bottom: 0;
+}
+.step.tool {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #152d3e;
+  color: #c4d2e3;
+  font-size: 12.5px;
+}
+.step.tool svg {
+  flex-shrink: 0;
+  color: #7ad7ff;
+}
 .short {
   width: 480px;
 }
