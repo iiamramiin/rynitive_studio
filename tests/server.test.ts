@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Live, Rpc, environment, args } from '../src/server.ts'
-import { defaults, type Run } from '../src/domain.ts'
+import { defaults, settings, type Run } from '../src/domain.ts'
+import { markdown } from '../src/store.ts'
 import { type Request } from '../src/workflow.ts'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -34,6 +35,50 @@ function setup(t: any, scenario: string) {
   }
   return { adapter, q, events }
 }
+test('each agent opens and resumes its own model while other roles inherit the project default', async (t) => {
+  const { adapter, q } = setup(t, 'models')
+  const c = q.run.config
+  c.model = 'gpt-default'
+  assert.equal(await adapter.execute(q), 'thread/start gpt-default')
+  c.agents[0].model = 'gpt-plan'
+  c.agents[1].model = 'gpt-design'
+  c.agents.push({ ...c.agents[2], id: 'timing', name: 'Timing', model: 'gpt-timing' })
+  for (const [step, expected, thread] of [
+    ['manager', 'gpt-plan'],
+    ['implementer', 'gpt-design'],
+    ['reviewer', 'gpt-default'],
+    ['timing', 'gpt-timing'],
+    ['implementer', 'gpt-design', 'thread'],
+    ['summary', 'gpt-plan', 'thread'],
+  ]) {
+    const response = await adapter.execute({ ...q, step, thread, signal: AbortSignal.timeout(5000) })
+    assert.equal(response, (thread ? 'thread/resume ' : 'thread/start ') + expected)
+  }
+})
+test('saved model overrides are optional, validated and included in live reports', () => {
+  const original = defaults('Models')
+  assert.deepEqual(settings.parse(original), original)
+  const config = structuredClone(original)
+  config.agents[2].model = 'gpt-review'
+  assert.deepEqual(settings.parse(config), config)
+  const snapshot: Run = {
+    mode: 'live',
+    config,
+    events: [],
+    threads: {},
+    step: 0,
+    round: 0,
+    status: 'completed',
+    id: 'fixture',
+    project: 'test',
+    started: new Date().toISOString(),
+  }
+  assert(markdown(snapshot).includes('Reviewer model: gpt-review'))
+  assert(markdown(snapshot).includes('Manager model: ' + original.model))
+  assert(!markdown({ ...snapshot, mode: 'demo' }).includes('gpt-review'))
+  config.agents[2].model = 'invalid model'
+  assert.equal(settings.safeParse(config).success, false)
+})
 test('stdio correlates out-of-order notifications, ignores private items and waits for terminal event', async (t) => {
   const { adapter, q, events } = setup(t, 'normal')
   assert.equal(await adapter.execute(q), 'Public result.')

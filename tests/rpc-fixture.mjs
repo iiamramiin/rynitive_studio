@@ -11,7 +11,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (method === 'initialize') result({})
   if (method === 'initialized') init = true
   if (!init) continue
-  if (method === 'thread/start' || method === 'thread/resume')
+  if (method === 'thread/start' || method === 'thread/resume') {
+    if (scenario === 'models') final.text = method + ' ' + params.model
     result({
       modelProvider: scenario === 'wrong' ? 'other' : 'openai_chatgpt_plan',
       model: params.model,
@@ -19,6 +20,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       sandbox: { type: 'readOnly', networkAccess: false },
       thread: { id: 'thread' },
     })
+  }
   if (method === 'thread/turns/list') {
     if (params.threadId !== 'thread' || params.itemsView !== 'full') throw Error('wrong read')
     const turn = {

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import fs from 'node:fs'
 import { clientInfo } from './auth.ts'
+import { modelFor } from './domain.ts'
 import { type Adapter, type Request, Stop, Disconnected } from './workflow.ts'
 
 export const provider = 'openai_chatgpt_plan'
@@ -328,7 +329,7 @@ export class Live implements Adapter {
     q.signal.addEventListener('abort', interrupt, { once: true })
     try {
       await rpc.init()
-      const thread = await rpc.thread(q.run.config.model, q.thread)
+      const thread = await rpc.thread(modelFor(q.run.config, q.step), q.thread)
       threadId = thread.id
       q.threadReady(threadId)
       if (q.run.pending) return await reconcile(rpc, q, threadId)

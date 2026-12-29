@@ -921,6 +921,16 @@ textarea {
   margin: -4px 0 20px;
   overflow-wrap: anywhere;
 }
+.agent-model {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.agent-model button {
+  margin-bottom: 12px;
+  min-height: 38px;
+}
 .nums,
 .checks {
   display: flex;

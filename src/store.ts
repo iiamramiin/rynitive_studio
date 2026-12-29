@@ -13,6 +13,7 @@ import {
   settings,
   statuses,
   label,
+  modelFor,
 } from './domain.ts'
 
 export function markdown(r: Run) {
@@ -36,7 +37,11 @@ export function markdown(r: Run) {
         r.started,
         r.id,
         r.status,
-        'Model: ' + (r.mode === 'live' ? r.config.model : 'scripted'),
+        ...(r.mode !== 'live'
+          ? ['Model: scripted']
+          : r.config.agents.some((agent) => agent.model)
+            ? r.config.agents.map((agent) => agent.name + ' model: ' + modelFor(r.config, agent.id))
+            : ['Model: ' + r.config.model]),
       ].join('\n'),
     ),
     '',

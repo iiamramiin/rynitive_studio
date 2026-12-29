@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Auth } from './auth.ts'
-import { appName, actions, defaults, type Action, type Snapshot } from './domain.ts'
+import { appName, actions, defaults, modelFor, type Action, type Snapshot } from './domain.ts'
 import { Store, markdown } from './store.ts'
 import { Demo, Workflow, Stop, failure } from './workflow.ts'
 import { binary, Live } from './server.ts'
@@ -199,7 +199,7 @@ async function handle(a: Action) {
       if (!consent(false, 'start')) return
       const config = {
         ...defaults(p.config.name),
-        model: p.config.model,
+        model: modelFor(p.config, 'manager'),
         minutes: 2,
         retries: 0,
         task: recoveryTask,

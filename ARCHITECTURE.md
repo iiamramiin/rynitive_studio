@@ -48,6 +48,8 @@ The controller applies the following rules when grading, routing and restoring r
 
 ## Workflow and identity
 
+The project model is the default for all roles. Each agent can store a model override. Older configurations without overrides use the original project model. Live thread creation and resume resolve the model from the run snapshot. The summary uses the Manager's model, as does the one-turn recovery check. A server response naming another model stops the request. Reports list the effective models when a Live run has overrides.
+
 The main process owns the project registry, role dependencies and journal. A single scheduler runs ready roles in dependency order. Each Live role uses a dedicated App Server thread. The renderer receives public events and session flags. Sign-in uses a system browser, loopback callback and PKCE. The main process verifies the identity and stores the session encrypted on Windows.
 
 ## Restart and recovery in 0.1.5

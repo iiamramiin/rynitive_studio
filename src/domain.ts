@@ -14,12 +14,14 @@ export const pilotTask =
 
 export const id = z.string().uuid()
 const name = z.string().trim().min(1).max(48)
+const model = z.string().regex(/^gpt-[a-z0-9.-]{1,64}$/, 'Enter a valid model ID starting with gpt-.')
 const agent = z
   .object({
     id: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/),
     name,
     role: name,
     prompt: z.string().trim().min(1).max(2400),
+    model: model.optional(),
     after: z.array(z.string()).max(8),
   })
   .strict()
@@ -34,7 +36,7 @@ export const settings = z
     revisionDemo: z.boolean(),
     verification: z.enum(['popcount16', 'led_blinker', 'custom']).optional(),
     fixture: z.enum(['good_loop', 'bug_width', 'escape_rare_input']).optional(),
-    model: z.string().regex(/^gpt-[a-z0-9.-]{1,64}$/),
+    model,
   })
   .strict()
 export type Config = z.infer<typeof settings>
@@ -178,6 +180,9 @@ export type Run = {
   decision?: number
 }
 export const roleId = (step: string) => (step === 'summary' ? 'manager' : step)
+export function modelFor(config: Config, step: string) {
+  return config.agents.find((agent) => agent.id === roleId(step))?.model ?? config.model
+}
 export const graderLabel = (grade: NonNullable<Entry['grade']>) =>
   'Grader version: ' + (grade.graderVersion ?? 'not recorded')
 // Display a fallback on historical entries without rewriting their journals.

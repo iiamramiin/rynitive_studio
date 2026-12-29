@@ -40,6 +40,7 @@ import {
   type Mode,
   type Entry,
   label,
+  modelFor,
   statusOf,
   edges,
 } from '../src/domain.ts'
@@ -656,6 +657,8 @@ function App() {
                   <dl>
                     <dt>Status</dt>
                     <dd>{statusOf(r, agent)}</dd>
+                    <dt>Live model</dt>
+                    <dd>{modelFor(config, agent)}</dd>
                     <dt>Waits for</dt>
                     <dd>{agentConfig.after.map((x) => label(config, x)).join(', ') || 'User task'}</dd>
                     <dt>Thread</dt>

@@ -24,10 +24,15 @@ export function Settings({
   async function submit() {
     try {
       const parsed = settings.safeParse(c)
-      if (!parsed.success)
-        throw Error(
-          'Check ' + parsed.error.issues[0].path.join(' / ') + '. ' + parsed.error.issues[0].message,
-        )
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0]
+        if (issue.path[0] === 'agents' && issue.path[2] === 'model') {
+          const position = Number(issue.path[1])
+          choose(position)
+          throw Error(c.agents[position].name + ' · ' + issue.message)
+        }
+        throw Error('Check ' + issue.path.join(' / ') + '. ' + issue.message)
+      }
       order(parsed.data)
       if (await save(parsed.data)) close()
     } catch (e) {
@@ -77,7 +82,7 @@ export function Settings({
               Add specialist
             </button>
           </nav>
-          <div className="form">
+          <div className="form" key={a?.id ?? 'project'}>
             {a ? (
               <>
                 <label>
@@ -88,6 +93,23 @@ export function Settings({
                   Role
                   <input value={a.role} maxLength={48} onChange={(e) => edit({ role: e.target.value })} />
                 </label>
+                <div className="agent-model">
+                  <label>
+                    Live model
+                    <input
+                      spellCheck={false}
+                      autoComplete="off"
+                      placeholder={c.model}
+                      maxLength={68}
+                      value={a.model ?? ''}
+                      onChange={(e) => edit({ model: e.target.value.trim() || undefined })}
+                    />
+                  </label>
+                  <button disabled={!a.model} onClick={() => edit({ model: undefined })}>
+                    Use default
+                  </button>
+                </div>
+                <small>Leave blank to use the project default ({c.model}).</small>
                 <label>
                   Responsibility & prompt
                   <textarea
@@ -264,10 +286,16 @@ export function Settings({
                     />
                   </label>
                   <label>
-                    ChatGPT model
-                    <input value={c.model} onChange={(e) => update({ model: e.target.value })} />
+                    Default Live model
+                    <input
+                      spellCheck={false}
+                      maxLength={68}
+                      value={c.model}
+                      onChange={(e) => update({ model: e.target.value.trim() })}
+                    />
                   </label>
                 </div>
+                <small>Choose an agent on the left to set its own Live model.</small>
                 <div className="checks">
                   <label>
                     <input
