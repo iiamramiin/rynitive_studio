@@ -4,6 +4,8 @@
 
 These results cover the current source changes. They do not certify an existing portable build. A green check applies only to the test named in that row.
 
+On December 29, 2026, all 114 tests ran and passed on Windows x64 with Node.js 24.24.0. The build, offline protocol check and all 12 Chrome UI groups passed, including the Windows terminal checks. Two filesystem checks simulated link metadata because the test environment denied hard-link and junction creation.
+
 **Status key** · ✅ Checked · 🟡 Partial or awaiting verification · ⛔ Blocked · ⏳ Planned
 
 ## At a glance
