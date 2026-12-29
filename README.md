@@ -38,6 +38,10 @@ Choosing an example displays its fixed brief and keeps your own task text. Choos
 
 The older 0.4.0 package can read the project list and uses the project default for every agent. It may skip newer runs with individual model settings. Open those runs in the updated app.
 
+**Agent names and jobs**. Renaming a slot keeps its workflow job. Put the RTL designer in **Implementer**, the design inspector in **Reviewer**, and the verification engineer in **Tester**. Use **Add specialist** for a documentation writer and select the Tester as a prerequisite to include the latest checks. The Manager closes the run.
+
+The Reviewer inspects the design before testing. A PASS lets testing begin. A REVISE for an implementation problem should identify the specific fault with `RTL defect:`. Studio forwards premature requests for missing testbenches or results to the Tester with a **review-note**. This leaves the correction budget intact and makes no claim about verification.
+
 ## Project files and terminal
 
 1. Select your project tab, then **Project files** beside the account indicator. **Explorer** lists supported sources and folders. Select a file or choose **New source** and enter a project-relative name such as `rtl/counter.sv` in an existing folder.

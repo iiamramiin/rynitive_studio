@@ -145,8 +145,17 @@ export function Settings({
                   </>
                 )}
                 <p>
-                  Manager opens and closes the run. Implementation precedes review, then verification. Every
-                  handoff includes the plan and earlier prerequisite replies.
+                  <b>Workflow job · </b>
+                  {a.id === 'manager'
+                    ? 'Manager plans the work and writes the final report.'
+                    : a.id === 'implementer'
+                      ? 'Implementer writes and corrects the design.'
+                      : a.id === 'reviewer'
+                        ? 'Reviewer checks the design before testing. Assign your verification engineer to the Tester slot.'
+                        : a.id === 'tester'
+                          ? 'Tester handles verification and writes the testbench for paired RTLGym tasks.'
+                          : 'Specialist works from the selected prerequisites.'}{' '}
+                  Changing the name or role description keeps this job.
                 </p>
                 {index >= 4 && (
                   <button

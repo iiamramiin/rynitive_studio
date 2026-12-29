@@ -153,6 +153,60 @@ test('Live adapter double preflights before turns and pauses on infrastructure f
   assert.deepEqual(r.events.findLast((e) => e.type === 'submit')!.refs, before)
   assert.equal(r.events.filter((e) => e.type === 'dispatch').length, 5)
 })
+test('a premature verification demand goes to the Tester without spending a design correction', async (t) => {
+  for (const verification of ['custom', 'led_blinker'] as const) {
+    const { wf, project } = setup(t, {
+      async probe() {},
+      async grade(reply, _, task, bench) {
+        assert.equal(task, verification)
+        assert.equal(bench, tb)
+        return demoBlinker(reply, bench!)
+      },
+    })
+    project.config.verification = verification
+    project.config.retries = 0
+    project.config.agents[2].name = 'DV eng'
+    project.config.agents[3].name = 'Documenter'
+    const steps: string[] = []
+    wf.adapters.live = {
+      async execute(q) {
+        steps.push(q.step)
+        if (q.step === 'implementer') return rtl
+        if (q.step === 'reviewer')
+          return 'REVISE\nResult #45 adds documentation but supplies no `tb_project_top` or recorded verification results.'
+        if (q.step === 'tester') return tb
+        return 'Report'
+      },
+    }
+    const run = wf.start(project, 'live', 'mock')
+    await wait(wf)
+    assert.equal(run.status, 'completed')
+    assert.deepEqual(steps, ['manager', 'implementer', 'reviewer', 'tester', 'summary'])
+    assert.equal(run.round, 0)
+    const turns = run.events.filter((e) => e.type === 'handoff')
+    assert.match(turns[2].text, /before the Tester/i)
+    assert.match(turns[3].text, /workflow role is Tester/i)
+    assert.match(turns[3].text, /No correction used/i)
+    assert.equal(run.events.filter((e) => e.grade).length, 1)
+    assert.match(markdown(run), /verification request/i)
+  }
+})
+test('pre-test review still corrects an RTL defect even when the review mentions a missing bench', async (t) => {
+  const { wf, project } = setup(t)
+  const demo = wf.adapters.demo
+  wf.adapters.demo = {
+    async execute(q) {
+      if (q.step === 'reviewer' && q.run.round === 0)
+        return 'REVISE\nRTL defect: enable is ignored. The testbench is also missing.'
+      return demo.execute(q)
+    },
+  }
+  const run = wf.start(project, 'demo')
+  await wait(wf)
+  assert.equal(run.status, 'completed')
+  assert.equal(run.round, 1)
+  assert.equal(run.events.filter((e) => e.type === 'revision').length, 1)
+})
 test('task, testbench, hashes, acceptance and proof bound must agree', async () => {
   assert.equal(verdict, 'passed')
   assert.throws(() => validateGrade(evidence, rtl, 'popcount16'))

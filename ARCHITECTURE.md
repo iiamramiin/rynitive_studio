@@ -60,6 +60,8 @@ Each JSONL commit contains a public event and the controller checkpoint. A hando
 
 ## Paired design and testbench submissions in 0.4.0
 
+Review is a design inspection. The prompt assigns the testbench to the Tester even if users rename the slots. Studio recognizes premature requests for verification in REVISE replies and records a review note for the Tester without spending a retry. An explicit RTL defect takes priority over a separate request for test evidence. The original review remains visible, and explicit owner decisions still control an unclear verdict.
+
 The **New project** dialog uses a native directory picker. Project creation registers the selected directory. The verification mode is a separate setting. Source imports and model requests require separate actions.
 
 The **Verification** and **Example Projects** menus share the existing optional `verification` field. An absent value means text review, `custom` means RTLGym with the user's task, and `popcount16` or `led_blinker` selects a fixed brief with RTLGym. The editor keeps the user's original `task` intact. Studio derives both selections from `verification` on every load, so old projects and run snapshots need no migration.
