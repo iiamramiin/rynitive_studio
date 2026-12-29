@@ -586,6 +586,7 @@ try {
   await page.getByText(/Describe the ports/).waitFor()
   await selector.selectOption('led_blinker')
   await button('Save workflow').click()
+  await button('Save workflow').waitFor({ state: 'hidden' })
   assert.match(await page.locator('.inspector').innerText(), /Create a SystemVerilog LED blinker/)
   await button('Live').click()
   await button('Run live').waitFor()
