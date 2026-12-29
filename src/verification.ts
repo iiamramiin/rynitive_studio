@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { redact } from './safety.ts'
+import { redact, redactTool } from './safety.ts'
 import fixtures from './pilot-fixtures.json' with { type: 'json' }
 import { withBench, type Verification, type Config, type Run } from './domain.ts'
 import { blinker, brokenBlinker, blinkBench, svFence } from './blinker.ts'
@@ -70,7 +70,7 @@ export function validateGrade(
       (b.check.status === 'failed') !== !!b.repair
     )
       throw Error('Uncorrelated testbench result.')
-    b.check.detail = redact(b.check.detail)
+    b.check.detail = redactTool(b.check.detail)
   }
   if (
     data.replyHash !== digest(reply) ||
@@ -79,7 +79,7 @@ export function validateGrade(
     data.code.split('\n').some((line) => line.trim() && !reply.includes(line.trim()))
   )
     throw Error('Uncorrelated RTL result.')
-  for (const item of Object.values(data.checks)) item.detail = redact(item.detail)
+  for (const item of Object.values(data.checks)) item.detail = redactTool(item.detail)
   data.engine = redact(data.engine)
   const c = data.checks
   const states = stages.filter((k) => !(task === 'custom' && k === 'formal')).map((k) => c[k].status)

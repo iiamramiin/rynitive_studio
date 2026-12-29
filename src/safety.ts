@@ -8,13 +8,14 @@ const privateKey: Rule = [
 // GitHub tokens never contain a separator after the prefix. RTL names such as
 // ghr_checkpoint_q (global history register) do.
 const github = String.raw`gh[pousr]_[A-Za-z0-9]{16,}`
+const bearer: Rule = [/\bBearer\s+[^\s"',;]+/gi, 'Bearer [removed]']
 const prose: Rule[] = [
   [
     new RegExp(String.raw`\b(?:${github}|(?:sk-|github_pat_|xox[baprs]-|AKIA)[\w.-]{8,})`, 'gi'),
     '[credential removed]',
   ],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[token removed]'],
-  [/\bBearer\s+[^\s"',;]+/gi, 'Bearer [removed]'],
+  bearer,
   [
     /\b((?:[\w.-]*[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|token|password|secret|authorization|cookie|code_verifier|client_secret))["']?\s*[:=]\s*[^\n]+/gi,
     '$1=[removed]',
@@ -37,6 +38,9 @@ const query = /([?&](?:code|state|id_token_hint)=)[^&#\s]+/gi
 const apply = (s: string, rules: Rule[]) => rules.reduce((text, [find, to]) => text.replace(find, to), s)
 const hdl = /^(?:systemverilog|verilog|svh?|vh?|vhdl?)$/i
 const unit = /^[ \t]*(?:macro)?(module|package|interface)\s+[A-Za-z_]\w*\s*[#(;][\s\S]*?\bend\1\b/gm
+// Require a single HDL expression, never a whole sentence containing one.
+const inlineHdl =
+  /^(?:(?:(?:assign|localparam|parameter)\s+)?[a-z_]\w*\s*(?:=|<=)\s*)?(?:\d+'s?[bodh][0-9a-f_xz?]+|[a-z_]\w*(?:\s*[&|^]\s*[a-z_]\w*)+)\s*;?$/i
 
 // Find RTL in mixed text: fenced blocks labeled as an HDL, plus bare
 // module ... endmodule text. A labeled fence can only open a block, so it starts a
@@ -53,6 +57,9 @@ function rtlSpans(s: string) {
   }
   if (open?.rtl) spans.push([open.from, s.length])
   for (const m of s.matchAll(unit)) spans.push([m.index, m.index + m[0].length])
+  for (const m of s.matchAll(/(?<!`)`([^`\r\n]+)`(?!`)/g)) {
+    if (inlineHdl.test(m[1].trim())) spans.push([m.index, m.index + m[0].length])
+  }
   return spans.sort((a, b) => a[0] - b[0])
 }
 // Set whole when the text is known to be RTL, such as an extracted candidate.
@@ -72,13 +79,18 @@ export function redact(s: string, whole = false) {
   )
 }
 const filterProse = (s: string) => apply(s, prose).replace(url, (link) => link.replace(query, '$1[removed]'))
+// The offline worker prints signal assignments. Still strip issued credentials.
+export const redactTool = (s: string) => redact(s.replace(...bearer), true)
 // True when a credential was cut out of RTL, which leaves the code incomplete.
 export const cutRtl = (s: string) =>
   rtlSpans(s).some(([from, to]) => /\[(?:private key|credential|token) removed\]/.test(s.slice(from, to)))
 export function clean<T>(value: T): T {
-  // Grade evidence stores the extracted candidate under this key.
   return JSON.parse(
-    JSON.stringify(value, (key, v) => (typeof v === 'string' ? redact(v, key === 'code') : v)),
+    JSON.stringify(value, (key, v) => {
+      if (typeof v !== 'string') return v
+      // Only worker checks use the detail field in a journal entry.
+      return key === 'detail' ? redactTool(v) : redact(v, key === 'code')
+    }),
   )
 }
 export function atomic(file: string, data: string | Buffer) {

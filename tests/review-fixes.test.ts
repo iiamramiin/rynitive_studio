@@ -9,7 +9,14 @@ import { defaults, type Project, type Run } from '../src/domain.ts'
 import { Store, markdown } from '../src/store.ts'
 import { Demo, Stop, Workflow, verdictOf, type Adapter, type Request } from '../src/workflow.ts'
 import { clean, redact, source } from '../src/safety.ts'
-import { digest, simulatedGrade, stages, validateGrade, type Verifier } from '../src/verification.ts'
+import {
+  digest,
+  gradeSummary,
+  simulatedGrade,
+  stages,
+  validateGrade,
+  type Verifier,
+} from '../src/verification.ts'
 import { proposals } from '../src/project.ts'
 import { Workspace } from '../src/workspace.ts'
 import fixtures from '../src/pilot-fixtures.json' with { type: 'json' }
@@ -284,6 +291,41 @@ const rtl = [
   'assign d = sk-round_constant_q;',
 ]
 const design = 'module arb(input logic clk);\n  ' + rtl.join('\n  ') + '\nendmodule'
+test('inline HDL survives prose filtering without exempting other inline secrets', () => {
+  const advice = "Set `grant_token = req & ready;` and `TOKEN = 8'h69;`."
+  assert.equal(redact(advice), advice)
+  for (const secret of ['password = hunter2', 'token: abc123']) {
+    for (const s of [secret, '`' + secret + '`', '`' + secret + '; x = a & b;`']) {
+      const text = redact(advice + ' Avoid ' + s)
+      assert(text.startsWith(advice))
+      assert.doesNotMatch(text, /hunter2|abc123/)
+    }
+  }
+})
+test('tool ports survive validation, grade text, handoffs and journal reload', async (t) => {
+  const detail = 'inputs[token=0x5, secret=0x8, en=1] expected 0\nBearer simulated_value'
+  const expected = detail.replace('simulated_value', '[removed]')
+  const { wf, p, open } = make(t, new Demo(0), {
+    ...worker,
+    async grade(reply) {
+      const raw = graded(reply, {})
+      raw.scope = 'exhaustive'
+      raw.checks.formal.detail = detail
+      return validateGrade(raw, reply)
+    },
+  })
+  p.config.verification = 'popcount16'
+  p.config.fixture = 'good_loop'
+  const run = wf.start(p, 'pilot')
+  await done(wf)
+  assert.equal(run.status, 'completed')
+  const restored = open().store.runs[0]
+  const e = restored.events.find((x) => x.grade)!
+  assert.equal(e.grade!.checks.formal.detail, expected)
+  assert.equal(e.text, gradeSummary(e.grade!, e.refs![0], false))
+  assert(restored.events.some((x) => x.type === 'handoff' && x.text.includes(e.text)))
+  assert(!JSON.stringify(restored).includes('simulated_value'))
+})
 test('RTL is never rewritten, whether fenced, bare, imported or nested in a prompt', () => {
   const samples = [
     '```systemverilog\n' + design + '\n```',

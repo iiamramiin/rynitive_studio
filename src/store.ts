@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { atomic, clean } from './safety.ts'
+import { atomic, clean, redact } from './safety.ts'
+import { gradeSummary } from './verification.ts'
 import {
   type Entry,
   type Project,
@@ -173,6 +174,18 @@ export class Store {
       time: new Date().toISOString(),
       status: state.status,
     })
+    // Render from the filtered evidence. In prompts, preserve only the exact
+    // recorded grade and continue filtering all surrounding prose.
+    if (event.grade && event.refs?.length) {
+      event.text = gradeSummary(event.grade, event.refs[0], r.mode === 'demo')
+    } else if (event.type === 'handoff' || event.type === 'approval') {
+      const evidence = event.refs?.map((seq) => events[seq - 1]).find((e) => e?.grade)?.text
+      if (evidence)
+        event.text = entry.text
+          .split(evidence)
+          .map((s) => redact(s))
+          .join(evidence)
+    }
     const frame = { state, event, config: events.length ? undefined : config }
     fs.appendFileSync(this.file(r, '.jsonl'), JSON.stringify(frame) + '\n', { mode: 0o600, flush: true })
     Object.assign(r, state)
