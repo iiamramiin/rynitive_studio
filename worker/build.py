@@ -11,7 +11,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 DEFAULT = HERE.parent.parent / "rtlgym"
 IMAGE = "rynitive-rtlgym:0.3.0-2"
-PIN = "4e714b7"
+PIN = "5f318d8"
 
 
 class InputMismatch(ValueError):
