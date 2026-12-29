@@ -272,10 +272,22 @@ wire led_i = (phase >= HALF_PERIOD);
 
     def test_every_grade_identifies_the_evaluator_even_on_static_failure(self):
         from rtlgym import evaluator
+        self.assertEqual(evaluator.GRADER_VERSION, "13")
         for candidate in (task, led, None):
             with self.subTest(task=candidate and candidate.id):
                 data = bridge.grade("bad", candidate, "fixture", bench_reply=bench)
                 self.assertEqual(data.get("graderVersion"), evaluator.GRADER_VERSION)
+
+    def test_led_proof_leaves_unreset_registers_free(self):
+        # Check the actual script produced by the pinned formal frontend without
+        # running any HDL on the host. The Docker pilot tests the verdict.
+        from rtlgym import formal
+        script = formal._script(led, led.ref_path, Path("candidate.sv"), 16, 30)
+        self.assertIn("-set-at 1 in_rst_n 0", script)
+        self.assertIn("-set-at 2 in_rst_n 1", script)
+        self.assertIn("-seq 16", script)
+        self.assertNotIn("-set-init-zero", script)
+        self.assertIn("setundef -undriven -anyseq", script)
 
     def test_led_contract_and_bounded_check(self):
         self.assertEqual(led.formal, dict(depth=16, reset="rst_n", reset_active=0, params={"HALF_PERIOD": 4}))

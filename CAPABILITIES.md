@@ -62,6 +62,7 @@ The worker uses a reviewed subset of RTLGym. [Setup and acceptance checks](READM
 | Custom RTL and testbench | 🟡 Partial | The Docker checks require static rejection of `translate_off` and nonzero flip-flops for the normally commented design. Custom tasks have no formal reference. |
 | Compilation, lint, simulation, synthesis and formal comparison | 🟡 Pending | Run the worker acceptance suite to measure Icarus, Verilator, cocotb and Yosys results. |
 | Zero-cell regression | 🟡 Docker pending | The grader 13 acceptance suite requires the Popcount16 and LED zero-cell fixtures to pass simulation and fail formal comparison. |
+| LED output reset | 🟡 Partial | The bridge test checks the generated proof script for arbitrary starting values and first-cycle reset. The Docker test requires formal failure when reset clears only the counter. |
 
 ### Expected popcount16 results
 
