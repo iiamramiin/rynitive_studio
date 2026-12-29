@@ -33,11 +33,13 @@ function sources(r: Run, e: Entry): Output[] {
   for (const p of proposals(r, e)) {
     if (!p.file || !p.content) continue
     const ext = p.file.split('.').at(-1)!
-    // Only the graded steps own the task files. A quoted copy gets a name of its own.
+    // Match the case-insensitive ownership index before selecting a destination.
+    // Preserve the submitted spelling inside the separately saved source.
+    const file = p.file.toLowerCase()
     const quoted =
       !!task &&
-      ((p.file === top + '.sv' && stage.job !== 'design') ||
-        (p.file === 'tb_' + top + '.sv' && stage.job !== 'verification'))
+      ((file === top + '.sv' && stage.job !== 'design') ||
+        (file === 'tb_' + top + '.sv' && stage.job !== 'verification'))
     const named = ['sv', 'v', 'vhd'].includes(ext) && !p.file.startsWith('proposal.') && !quoted
     result.push({ file: named ? p.file : name + '-' + (p.origin.block + 1) + '.' + ext, content: p.content })
   }

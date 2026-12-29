@@ -602,6 +602,35 @@ test('projects without steps stay unchanged on disk, and version 0.4.0 can still
   const { task: _b, ...then } = fresh.runs[0].config
   assert.equal(JSON.stringify(now), JSON.stringify(then))
 })
+test('other work cannot replace graded files by changing case, including generated copies', async (t) => {
+  for (const manual of [false, true]) {
+    const c = delivery('led_blinker')
+    c.steps!.push({ id: 'extra', agent: 'documenter', job: 'custom', after: ['documentation'] })
+    const { db, p, read } = setup(t, c)
+    const names = ['led_blinker', 'tb_led_blinker']
+    if (manual) for (const name of names) fs.writeFileSync(path.join(p.folder, name + '.sv'), 'manual')
+    const demo = new Demo(0)
+    const w = new Workflow(db, {
+      live: demo,
+      demo: {
+        execute: async (q) =>
+          q.step === 'extra'
+            ? names.map((name) => svFence('module ' + name.toUpperCase() + '; endmodule\n')).join('\n')
+            : demo.execute(q),
+      },
+    })
+    const r = w.start(p, 'demo')
+    await finish(w)
+    assert.equal(r.status, 'completed')
+    const grade = r.events.find((e) => e.grade)!.grade!
+    assert.equal(grade.verdict, 'passed')
+    names.forEach((name, index) => {
+      if (manual) assert.equal(read(name + '.sv'), 'manual')
+      assert.equal(read(name + (manual ? '.generated.sv' : '.sv')), index ? grade.bench!.code : grade.code)
+      assert.match(read('notes-' + (index + 1) + '.sv'), new RegExp(name.toUpperCase()))
+    })
+  }
+})
 test('other work that quotes the design cannot replace the graded file', async (t) => {
   const c = delivery('custom')
   c.steps!.splice(4, 0, { id: 'notes', agent: 'documenter', job: 'custom', after: ['review'] })
