@@ -37,18 +37,34 @@ def source_block(text):
     return blocks[0].strip() + "\n" if len(blocks) == 1 else ""
 
 
-def allowed(code, top, bench=False):
+def source_problem(code, top, bench=False):
     # Conservative subset, in addition to the container and process limits.
     body = re.sub(r"(?m)^\s*`timescale\s+\d+[pfnum]?s\s*/\s*\d+[pfnum]?s\s*$", "", code)
-    if "`" in body or "\x00" in body or not checks.has_complete_module(code, top):
-        return False
+    macro = re.search(r"`\w*", body)
+    if macro:
+        return f"Macro or directive {macro[0]} is unsupported. Expand it into self-contained logic."
+    if "\x00" in body:
+        return "Remove the NUL character from the source."
     plain = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', " ", body, flags=re.S)
-    if re.findall(r"\bmodule\s+(\w+)", plain) != [top]:
-        return False
+    modules = re.findall(r"\bmodule\s+(\w+)", plain)
+    if len(modules) > 1:
+        extra = next((name for name in modules if name != top), modules[1])
+        return f"Second module '{extra}' is unsupported. Put all logic inside {top}."
+    if modules != [top] or not checks.has_complete_module(code, top):
+        return f"Return one complete module {top} in one systemverilog fence."
     permitted = {"clog2", "signed", "unsigned", "bits"}
     if bench:
         permitted |= {"display", "fatal", "finish", "time", "error"}
-    return set(re.findall(r"\$(\w+)", body)) <= permitted
+    for name in re.findall(r"\$(\w+)", body):
+        if name not in permitted:
+            if name == "display":
+                return "$display is for simulation. Move it to the testbench."
+            return f"System task or function ${name} is unsupported in {top}. Remove it."
+    return None
+
+
+def allowed(code, top, bench=False):
+    return source_problem(code, top, bench) is None
 
 
 def custom_checks(code, top, check, decision):

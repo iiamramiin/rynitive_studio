@@ -48,6 +48,22 @@ def result(code, **changes):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_custom_static_rejections_explain_the_specific_problem(self):
+        for problem, expected in (
+            ('initial $display("hello");', r"\$display.*[Tt]estbench"),
+            ("`define LIGHT 1", r"[Mm]acro.*`define"),
+            ("assign led = `LIGHT;", r"[Mm]acro.*`LIGHT"),
+            ("endmodule module helper;", r"[Ss]econd module.*helper"),
+        ):
+            with self.subTest(problem=problem), patch.object(benches, "custom_checks", side_effect=AssertionError):
+                data = bridge.grade(fence(f"module project_top; {problem} endmodule"), None,
+                                    "fixture", bench_reply=bench.replace(led.top, "project_top"))
+                rejection = data["checks"]["static"]
+                self.assertEqual(rejection["status"], "failed")
+                self.assertRegex(rejection["detail"], expected)
+                self.assertEqual(data["checks"]["compile"]["status"], "skipped")
+                self.assertFalse(data["accepted"])
+
     def test_led_pair_uses_the_file_selected_by_compile_simulation(self):
         candidate = led.ref_path.read_text().replace("if (!rst_n)", "unique if (!rst_n)")
         self.assertIn("unique if", candidate)

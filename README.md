@@ -77,6 +77,8 @@ Choose **RTLgym tools · Custom RTL + testbench** and describe ports, behavior a
 
 ### Write the complete logic
 
+If **Static** fails, read the diagnostic before retrying. Keep display calls such as `$display` in the testbench. Expand macros in the design and include any helper logic inside the required top module. Studio names the offending task, macro or extra module.
+
 The worker rejects the following hints before running tools. Synthesis may interpret them differently from simulation, including when another tool reads the saved file.
 
 - **LED and custom designs** must omit `translate_off`, `translate_on`, `synthesis off` and `synthesis on` in comments. They must also omit `full_case` and `parallel_case` in comments or attributes.
