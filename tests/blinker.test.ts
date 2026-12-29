@@ -9,13 +9,28 @@ import { defaults, ledTask, order, type Project } from '../src/domain.ts'
 import { blinker, blinkBench, svFence } from '../src/blinker.ts'
 import { proposals } from '../src/project.ts'
 import { demoBlinker, digest, validateGrade, type Verifier } from '../src/verification.ts'
-import { LocalWorker, WorkerIssue } from '../src/worker.ts'
+import { LocalWorker, maxWorkerBytes, WorkerIssue } from '../src/worker.ts'
 import { Store, markdown } from '../src/store.ts'
 import { Demo, Workflow } from '../src/workflow.ts'
 
 const rtl = svFence(blinker)
 const tb = svFence(blinkBench)
 const { verdict, ...evidence } = demoBlinker(rtl, tb)
+test('all seven long diagnostics fit the grade schema and the worker byte limit', async () => {
+  const raw = structuredClone(evidence)
+  for (const item of [...Object.values(raw.checks), raw.bench!.check]) item.detail = 'x'.repeat(2000)
+  const g = await new LocalWorker(async () => raw).grade(rtl, new AbortController().signal, 'led_blinker', tb)
+  assert.equal(g.bench!.check.detail.length, 2000)
+  assert.equal(g.checks.compile.detail.length, 2000)
+  raw.checks.compile.detail = 'x'.repeat(2201)
+  assert.throws(() => validateGrade(raw, rtl, 'led_blinker', tb))
+  // Maximum sources and diagnostics, even with six-byte JSON escapes.
+  raw.code = raw.bench!.code = '\u0001'.repeat(24576)
+  raw.engine = '\u0001'.repeat(600)
+  raw.graderVersion = '9'.repeat(16)
+  for (const item of [...Object.values(raw.checks), raw.bench!.check]) item.detail = '\u0001'.repeat(2000)
+  assert(Buffer.byteLength(JSON.stringify(raw)) < maxWorkerBytes)
+})
 function setup(t: TestContext, worker?: Verifier) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'led-agents-'))
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }))

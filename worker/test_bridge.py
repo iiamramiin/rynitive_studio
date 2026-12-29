@@ -48,6 +48,15 @@ def result(code, **changes):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_long_diagnostics_keep_the_compile_error_and_fit_the_receiver(self):
+        log = "x" * 1988 + "syntax error"
+        data = bridge.summarize(result("x", compile_ok=False, compile_log=log))
+        self.assertEqual(data["compile"]["detail"], log)
+        self.assertEqual(bridge.check("failed", "a" * 3000)["detail"], "a" * 2000)
+        wide = bridge.check("failed", "a" + "\U0001f680" * 2000)["detail"]
+        self.assertLessEqual(len(wide.encode("utf-16-le")), 2200 * 2)
+        self.assertNotIn("\ufffd", wide)
+
     def test_led_and_custom_tools_get_the_same_design_without_directives(self):
         original = led.ref_path.read_text().replace("assign led = phase >= HALF_PERIOD;", """\
 wire led_i = (phase >= HALF_PERIOD);

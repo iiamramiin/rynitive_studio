@@ -11,6 +11,7 @@ from rtlgym import checks, evaluator, tools
 TASK = "popcount16"
 LIMIT = 320000
 STAGES = ("static", "compile", "lint", "simulation", "synthesis", "formal")
+DETAIL_LIMIT = 2000
 RESOURCE = re.compile(r"timeout after|timed out|time limit|budget exhausted|out of memory|"
                       r"cannot allocate|segmentation fault|killed by|tool not found|"
                       r"no space left|internal error|malformed synthesis", re.I)
@@ -21,7 +22,10 @@ def digest(text):
 
 
 def check(status, detail):
-    return {"status": status, "detail": str(detail).strip()[:1000]}
+    text = str(detail).strip()[:DETAIL_LIMIT]
+    # The TypeScript receiver counts UTF-16 units, including surrogate pairs.
+    text = text.encode("utf-16-le")[:2200 * 2].decode("utf-16-le", errors="ignore")
+    return {"status": status, "detail": text}
 
 
 def decision(ok, detail, *, trouble=False, diagnostic=True):
@@ -38,7 +42,10 @@ def summarize(result):
     if not d["static_ok"]:
         return out
     log = d["compile_log"]
-    out["compile"] = decision(d["compile_ok"], "Icarus · " + (d["sim_frontend"] or log or "no result"),
+    compile_detail = "Icarus · " + (d["sim_frontend"] or log or "no result")
+    if not d["compile_ok"] and log and len("Icarus · " + log) > DETAIL_LIMIT:
+        compile_detail = log[-DETAIL_LIMIT:]
+    out["compile"] = decision(d["compile_ok"], compile_detail,
                               diagnostic=bool(log.strip()))
     if not d["compile_ok"]:
         return out

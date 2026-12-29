@@ -7,6 +7,7 @@ import { validateGrade, type Verifier } from './verification.ts'
 import type { Verification } from './domain.ts'
 
 export const image = 'rynitive-rtlgym:0.3.0-2'
+export const maxWorkerBytes = 384 * 1024
 const windows = process.platform === 'win32'
 export function desktopPaths(env: NodeJS.ProcessEnv) {
   return [
@@ -95,7 +96,7 @@ export async function invoke(payload: object, signal: AbortSignal) {
       proc.stderr.resume()
       proc.stdout.on('data', (chunk: Buffer) => {
         size += chunk.length
-        if (size > 384 * 1024) stop()
+        if (size > maxWorkerBytes) stop()
         else chunks.push(chunk)
       })
       proc.on('error', () => {
