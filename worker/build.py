@@ -1,15 +1,21 @@
-"""Build from a small hash-checked subset of RTLgym 4e714b7. No project mounts."""
+"""Build from a small hash-checked subset of RTLgym. No project mounts."""
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 DEFAULT = HERE.parent.parent / "rtlgym"
 IMAGE = "rynitive-rtlgym:0.3.0-2"
+PIN = "4e714b7"
+
+
+class InputMismatch(ValueError):
+    """The checkout cannot supply the reviewed worker inputs."""
 
 
 def docker_cli():
@@ -27,12 +33,15 @@ def docker_cli():
 
 def prepare(source, target):
     for name, expected in json.loads((HERE / "inputs.json").read_text()).items():
-        path = (source / name).resolve(strict=True)
-        if not path.is_relative_to(source.resolve()):
-            raise ValueError(f"External source path: {name}")
-        data = path.read_bytes().replace(b"\r\n", b"\n")
+        try:
+            path = (source / name).resolve(strict=True)
+            if not path.is_relative_to(source.resolve()):
+                raise InputMismatch(f"External source path: {name}.")
+            data = path.read_bytes().replace(b"\r\n", b"\n")
+        except OSError as exc:
+            raise InputMismatch(f"Cannot read {name}.") from exc
         if hashlib.sha256(data).hexdigest() != expected:
-            raise ValueError(f"Use the reviewed RTLgym commit 4e714b7. Unexpected contents of {name}.")
+            raise InputMismatch(f"Unexpected contents of {name}.")
         dest = target / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
@@ -51,7 +60,11 @@ def main():
     parser.add_argument("--upgrade", action="store_true", help="Reuse the installed 0.3.0-1 toolchain offline")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="rynitive-build-") as tmp:
-        prepare(args.source, Path(tmp))
+        try:
+            prepare(args.source, Path(tmp))
+        except InputMismatch as exc:
+            print(f"RTLgym requires commit {PIN}. {exc} Nothing was built.", file=sys.stderr)
+            raise SystemExit(2) from None
         print("Reviewed RTLgym 0.3.0 inputs verified.", flush=True)
         if args.check:
             return

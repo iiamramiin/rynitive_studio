@@ -11,12 +11,17 @@ if not exist "node_modules\tsx\" (
   goto failed
 )
 python -B -c "import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)" || goto failed
-python -B worker\build.py || goto failed
+python -B worker\build.py
+if "%ERRORLEVEL%"=="2" goto mismatch
+if errorlevel 1 goto failed
 node.exe --import tsx scripts\pilot.ts || goto failed
 echo Worker checks passed. In Studio choose Configure, Project and task, Verification,
 echo RTLgym LED blinker, Save workflow, then Pilot and Run pilot.
 pause
 exit /b 0
+:mismatch
+pause
+exit /b 2
 :failed
 echo Worker setup did not complete. See the error above and README.md.
 echo Demo is still available. No fallback or plan request was made.

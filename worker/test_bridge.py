@@ -48,6 +48,19 @@ def result(code, **changes):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_build_mismatch_names_the_pin_and_stops_before_docker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            prepare(DEFAULT, source)
+            (source / "rtlgym" / "checks.py").write_text("# different revision")
+            result = subprocess.run([sys.executable, "-B", str(HERE / "build.py"),
+                                     "--source", folder, "--check"],
+                                    capture_output=True, text=True, timeout=15)
+            self.assertNotEqual(result.returncode, 0)
+            lines = (result.stdout + result.stderr).strip().splitlines()
+            self.assertEqual(len(lines), 1)
+            self.assertRegex(lines[0], r"RTLgym.*4e714b7.*[Nn]othing was built")
+
     def test_long_diagnostics_keep_the_compile_error_and_fit_the_receiver(self):
         log = "x" * 1988 + "syntax error"
         data = bridge.summarize(result("x", compile_ok=False, compile_log=log))

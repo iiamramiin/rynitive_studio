@@ -105,6 +105,8 @@ Choose **RTLgym tools · Custom RTL + testbench** and describe ports, behavior a
 
 **Preflight** checks worker readiness. Open **Grade** for a verdict, the exact submitted source, tool diagnostics and the grader version. Compare the failed and corrected submissions by their hashes. Older records display **Grader version: not recorded**. Demo simulates its checks and invokes no grader.
 
+If setup reports a required commit and **Nothing was built**, the checkout is missing a reviewed file or its contents differ. Verify the revision with `python -B worker\build.py --check` before building. This check reads the pinned inputs without starting Docker or changing an existing image.
+
 For manual setup, run the following in the source directory. To build from another reviewed checkout, use `python -B worker\build.py --source <checkout>` with the checkout directory in place of the placeholder. The portable folder includes the builder. The setup script and acceptance runner require the source tree.
 
 ```powershell
