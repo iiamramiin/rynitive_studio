@@ -72,6 +72,17 @@ function consent(verification = false, check?: 'start' | 'resume') {
   if (choice === 1) void shell.openExternal(usage)
   return choice === 2
 }
+// Suggest an existing shared folder beside the last project or containing it.
+// The owner still selects the individual project directory in the native picker.
+function projectHome() {
+  const parent = path.dirname(db.projects.at(-1)!.folder)
+  const name = 'Rynitive Projects'
+  try {
+    return root(path.basename(parent).toLowerCase() === name.toLowerCase() ? parent : path.join(parent, name))
+  } catch {
+    return undefined
+  }
+}
 function checkRoot(folder: string) {
   try {
     if (root(folder) === folder) return
@@ -127,7 +138,9 @@ async function handle(a: Action) {
       return
     }
     case 'create': {
+      const home = projectHome()
       const files = dialog.showOpenDialogSync(window, {
+        ...(home ? { defaultPath: home } : {}),
         properties: ['openDirectory', 'createDirectory'],
         title: 'Select project folder',
       })

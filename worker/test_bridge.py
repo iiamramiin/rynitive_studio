@@ -15,10 +15,24 @@ with tempfile.TemporaryDirectory() as temp:
 
 sys.path.insert(0, str(DEFAULT))
 import bridge
+import benches
 from rtlgym import EvalResult, load_task, tools
 from rtlgym.checks import extract_code
 
 task = load_task("popcount16")
+led = load_task("led_blinker", HERE)
+def fence(src):
+    return "```systemverilog\n" + src.strip() + "\n```"
+
+
+def led_result(t, src, **kwargs):
+    return result(src, task_id=t.id, formal_complete=False, formal_depth=16, formal_params={"HALF_PERIOD": 4})
+
+
+bench = fence("""module tb_led_blinker;
+  led_blinker dut();
+  initial begin if (1) $fatal(1, "fail"); $display("PASS"); $finish; end
+endmodule""")
 fixtures = json.loads((HERE.parent / "src" / "pilot-fixtures.json").read_text())
 
 
@@ -30,6 +44,59 @@ def result(code, **changes):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_led_contract_and_bounded_check(self):
+        self.assertEqual(led.formal, dict(depth=16, reset="rst_n", reset_active=0, params={"HALF_PERIOD": 4}))
+        self.assertEqual(tools.expected_tests(led.test_path), ["exact_timing", "pause_resume_reset", "varied_enable"])
+        self.assertTrue(benches.allowed(led.ref_path.read_text(), led.top))
+        with patch.object(benches, "simulate_pair", side_effect=[
+            ("passed","ref"),("failed","Testbench mismatch: led"),("passed","candidate")]) as sim:
+            data = bridge.grade(fence(led.ref_path.read_text()), led, "fixture", led_result, bench)
+        self.assertTrue(data["accepted"])
+        self.assertEqual((data["scope"], data["depth"]), ("bounded", 16))
+        self.assertEqual(data["bench"]["replyHash"], bridge.digest(bench))
+        self.assertEqual(data["bench"]["check"]["status"], "passed")
+        self.assertIn("else if (1'b1)", sim.call_args_list[1].args[0])
+
+    def test_weak_bench_and_timeout_never_pass(self):
+        for status, repair in [("passed", "tester"), ("inconclusive", None)]:
+            with patch.object(benches, "simulate_pair", return_value=(status,"fixture")):
+                data = bridge.grade(fence(led.ref_path.read_text()), led, "fixture", led_result, bench)
+            self.assertFalse(data["accepted"])
+            self.assertEqual(data["bench"].get("repair"),repair)
+        with patch.object(benches, "simulate_pair", side_effect=[
+            ("passed","ref"), ("failed","Testbench mismatch: enable"), ("failed","Testbench mismatch: led")]):
+            data = bridge.grade(fence(led.ref_path.read_text()), led, "fixture", led_result, bench)
+            self.assertEqual(data["bench"]["repair"], "implementer")
+
+    def test_forbidden_and_ambiguous_sources_rejected_before_simulation(self):
+        with patch.object(benches, "simulate_pair", side_effect=AssertionError):
+            for bad in [bench+"\n"+bench,bench.replace("$display", "$system"),bench.replace("$display", "$fopen"),
+                        bench.replace("initial","`include"), bench.replace("tb_led_blinker","other")]:
+                data = bridge.grade(fence(led.ref_path.read_text()), led, "fixture", led_result, bad)
+                self.assertFalse(data["accepted"])
+                self.assertEqual(data["bench"]["repair"],"tester")
+        with self.assertRaises(ValueError):
+            bridge.handle({"task":"../led_blinker", "op":"probe"})
+        with self.assertRaises(ValueError):
+            bridge.handle({"task":"led_blinker", "op":"shell"})
+
+    def test_custom_stages_and_nonzero_missing_or_incomplete_simulation(self):
+        top = "project_top"
+        code = fence("module project_top(input x, output y); assign y = x; endmodule")
+        test = bench.replace("led_blinker", top)
+        with patch.object(tools, "compile_iverilog", return_value=tools.ToolRun(True,0,"",0)), \
+             patch.object(tools, "lint_verilator", return_value=tools.LintResult(True,[],0,"",0)), \
+             patch.object(tools, "synth_yosys", return_value=tools.SynthResult(True,latches=0)):
+            for log, rc, timed, expected in [("PASS\n",0,False,"passed"), ("",0,False,"failed"),
+                    ("PASS\n",1,False,"failed"), ("PASS\n",None,True,"inconclusive")]:
+                with patch.object(tools, "run", side_effect=[
+                    tools.ToolRun(True,0,"",0),tools.ToolRun(rc==0,rc,log,0,timed_out=timed)]):
+                    data = bridge.grade(code,None,"fixture",bench_reply=test)
+                    self.assertEqual(data["scope"], "none")
+                    self.assertEqual(data["checks"]["formal"]["status"], "skipped")
+                    self.assertEqual(data["checks"]["simulation"]["status"], expected)
+                    self.assertEqual(data["accepted"],expected=="passed")
+
     def test_minimal_build_inputs_start_without_global_packages(self):
         with tempfile.TemporaryDirectory() as folder:
             prepare(DEFAULT, Path(folder))

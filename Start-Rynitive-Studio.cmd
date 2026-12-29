@@ -2,7 +2,7 @@
 setlocal EnableExtensions DisableDelayedExpansion
 title Rynitive Studio
 cd /d "%~dp0" || exit /b 1
-set "app=release\Rynitive Studio 0.3.0"
+set "app=release\Rynitive Studio 0.4.0"
 if exist "%app%\" goto launch
 
 echo Rynitive Studio - first-time setup for Windows x64

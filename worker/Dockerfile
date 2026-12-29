@@ -11,7 +11,7 @@ ENV PATH="/opt/venv/bin:$PATH" HOME=/tmp TMPDIR=/tmp PYTHONDONTWRITEBYTECODE=1 L
 WORKDIR /opt/worker
 COPY rtlgym/ rtlgym/
 COPY tasks/ tasks/
-COPY bridge.py LICENSE ./
+COPY bridge.py benches.py LICENSE ./
 USER 65534:65534
-RUN python3 -B -c "import bridge; assert bridge.handle({'op':'probe','task':'popcount16'})['ready']"
+RUN python3 -B -c "import bridge, benches; assert all(bridge.handle({'op':'probe','task':t})['ready'] for t in ('led_blinker','popcount16','custom'))"
 ENTRYPOINT ["/usr/bin/timeout","-k","5","300","/opt/venv/bin/python3","-B","/opt/worker/bridge.py"]

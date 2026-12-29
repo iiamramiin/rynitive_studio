@@ -1,0 +1,12 @@
+id = "led_blinker"
+top = "led_blinker"
+tags = ["sequential", "counter"]
+sim_timeout_s = 45
+
+[formal]
+depth = 16
+reset = "rst_n"
+reset_active = 0
+
+[formal.params]
+HALF_PERIOD = 4

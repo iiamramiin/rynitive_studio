@@ -10,9 +10,49 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { blinker, brokenBlinker, blinkBench, svFence } from '../src/blinker.ts'
 
 try {
   const worker = new LocalWorker()
+  const limit = () => AbortSignal.timeout(300000)
+  await worker.probe(AbortSignal.timeout(30000), 'led_blinker')
+  const led = (rtl: string, tb = blinkBench) =>
+    worker.grade(svFence(rtl), limit(), 'led_blinker', svFence(tb))
+  const passed = await led(blinker)
+  assert.equal(passed.verdict, 'passed', JSON.stringify(passed.checks) + ' ' + passed.bench?.check.detail)
+  assert.equal(passed.scope, 'bounded')
+  assert.equal(passed.depth, 16)
+  assert.equal(passed.bench?.check.status, 'passed')
+  assert.equal(passed.bench?.codeHash, digest(blinkBench))
+  console.log(
+    'PASS LED',
+    passed.codeHash,
+    passed.checks.simulation.detail,
+    passed.checks.formal.detail,
+    passed.bench.check.detail,
+  )
+  const paused = await led(brokenBlinker)
+  assert.equal(paused.verdict, 'failed')
+  assert.equal(paused.checks.simulation.status, 'failed')
+  assert.equal(paused.checks.formal.status, 'failed')
+  const weak = await led(
+    blinker,
+    blinkBench.replace('if (a !==', 'if (0 && (a !==').replace(' / 4) % 2)', ' / 4) % 2))'),
+  )
+  assert.equal(weak.bench?.repair, 'tester')
+  assert.match(weak.bench!.check.detail, /ignored enable/)
+  console.log('PASS LED rejected a broken design and a testbench that ignored the defect')
+  await worker.probe(AbortSignal.timeout(30000), 'custom')
+  const custom = await worker.grade(
+    svFence(blinker.replaceAll('led_blinker', 'project_top')),
+    limit(),
+    'custom',
+    svFence(blinkBench.replaceAll('led_blinker', 'project_top')),
+  )
+  assert.equal(custom.verdict, 'passed', JSON.stringify(custom.checks))
+  assert.equal(custom.scope, 'none')
+  assert.equal(custom.checks.formal.status, 'skipped')
+  console.log('PASS custom testbench, no formal proof')
   await worker.probe(AbortSignal.timeout(30000))
   for (const [name, source] of Object.entries(fixtures)) {
     const g = await worker.grade(source, AbortSignal.timeout(300000))

@@ -195,7 +195,8 @@ export function ProjectFiles({
       return
     }
     choose(item)
-    path(doc?.file || join(item.file!))
+    const paired = run?.config.verification === 'led_blinker' || run?.config.verification === 'custom'
+    path((!paired && doc?.file) || join(item.file!))
     warn('')
   }
   async function decision(accept: boolean) {

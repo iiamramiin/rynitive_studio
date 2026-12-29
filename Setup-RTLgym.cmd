@@ -2,7 +2,7 @@
 setlocal EnableExtensions DisableDelayedExpansion
 title Rynitive Studio - RTLgym worker setup
 cd /d "%~dp0" || exit /b 1
-echo This optional setup builds the local RTLgym worker and runs the three popcount16 fixtures.
+echo This setup builds the local RTLgym worker and checks LED blinker, custom RTL and popcount16.
 echo It requires Python 3.11+, Docker Desktop in Linux mode and internet access for the build.
 echo It never signs in to ChatGPT or calls a model.
 if exist ".check\node-v24.24.0-win-x64\node.exe" set "PATH=%CD%\.check\node-v24.24.0-win-x64;%PATH%"
@@ -14,7 +14,7 @@ python -B -c "import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)" || g
 python -B worker\build.py || goto failed
 node.exe --import tsx scripts\pilot.ts || goto failed
 echo Worker checks passed. In Studio choose Configure, Project and task, Verification,
-echo RTLgym popcount16, Save workflow, then Pilot and Run pilot.
+echo RTLgym LED blinker, Save workflow, then Pilot and Run pilot.
 pause
 exit /b 0
 :failed

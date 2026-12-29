@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { redact } from './safety.ts'
 import fixtures from './pilot-fixtures.json' with { type: 'json' }
-import type { Config, Run } from './domain.ts'
+import { withBench, type Verification, type Config, type Run } from './domain.ts'
+import { blinker, brokenBlinker, blinkBench, svFence } from './blinker.ts'
 
 export const stages = ['static', 'compile', 'lint', 'simulation', 'synthesis', 'formal'] as const
 const status = z.enum(['passed', 'failed', 'inconclusive', 'skipped', 'unavailable'])
@@ -10,7 +11,18 @@ const check = z.object({ status, detail: z.string().max(2200) }).strict()
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const response = z
   .object({
-    task: z.literal('popcount16'),
+    task: z.enum(['popcount16', 'led_blinker', 'custom']),
+    depth: z.literal(16).optional(),
+    bench: z
+      .object({
+        replyHash: hash,
+        codeHash: hash,
+        code: z.string().max(24576),
+        check,
+        repair: z.enum(['implementer', 'tester']).optional(),
+      })
+      .strict()
+      .optional(),
     replyHash: hash,
     code: z.string().max(24576),
     codeHash: hash,
@@ -23,12 +35,43 @@ const response = z
   .strict()
 export type Grade = z.infer<typeof response> & { verdict: z.infer<typeof status> }
 export interface Verifier {
-  probe(signal: AbortSignal): Promise<void>
-  grade(reply: string, signal: AbortSignal): Promise<Grade>
+  probe(signal: AbortSignal, task?: Verification): Promise<void>
+  grade(reply: string, signal: AbortSignal, task?: Verification, bench?: string): Promise<Grade>
 }
 export const digest = (s: string) => createHash('sha256').update(s).digest('hex')
-export function validateGrade(raw: unknown, reply: string): Grade {
+export function sourceBlock(reply: string) {
+  const matches = [
+    ...reply.replace(/\r\n/g, '\n').matchAll(/^```(?:systemverilog|sv)[ \t]*\n([\s\S]*?)^```[ \t]*$/gim),
+  ]
+  return matches.length === 1 ? matches[0][1].trim() + '\n' : ''
+}
+export function validateGrade(
+  raw: unknown,
+  reply: string,
+  task: Verification = 'popcount16',
+  bench?: string,
+): Grade {
   const data = response.parse(raw)
+  const b = data.bench
+  if (
+    data.task !== task ||
+    withBench(task) !== !!b ||
+    (data.depth && (task !== 'led_blinker' || data.scope !== 'bounded'))
+  )
+    throw Error('Wrong verification task or scope.')
+  if (b) {
+    if (
+      !bench ||
+      digest(bench) !== b.replyHash ||
+      b.code !== sourceBlock(bench) ||
+      digest(b.code) !== b.codeHash ||
+      redact(b.code, true) !== b.code ||
+      data.code !== sourceBlock(reply) ||
+      (b.check.status === 'failed') !== !!b.repair
+    )
+      throw Error('Uncorrelated testbench result.')
+    b.check.detail = redact(b.check.detail)
+  }
   if (
     data.replyHash !== digest(reply) ||
     digest(data.code) !== data.codeHash ||
@@ -38,8 +81,11 @@ export function validateGrade(raw: unknown, reply: string): Grade {
     throw Error('Uncorrelated RTL result.')
   for (const item of Object.values(data.checks)) item.detail = redact(item.detail)
   data.engine = redact(data.engine)
-  const states = stages.map((k) => data.checks[k].status)
   const c = data.checks
+  const states = stages.filter((k) => !(task === 'custom' && k === 'formal')).map((k) => c[k].status)
+  if (b) states.push(b.check.status)
+  if (task === 'custom' && (data.scope !== 'none' || c.formal.status !== 'skipped'))
+    throw Error('Unexpected custom proof.')
   const escape = c.formal.status === 'failed' && c.simulation.status === 'passed'
   if (data.testEscape !== escape) throw Error('Conflicting evidence.')
   let verdict: Grade['verdict'] = 'inconclusive'
@@ -53,16 +99,36 @@ export function validateGrade(raw: unknown, reply: string): Grade {
   else if (states.includes('skipped')) verdict = 'skipped'
   else if (
     data.accepted &&
-    data.scope === 'exhaustive' &&
-    /\bmodule\s+popcount16\b[\s\S]*\bendmodule\b/.test(data.code)
+    (task === 'popcount16'
+      ? data.scope === 'exhaustive' && /\bmodule\s+popcount16\b[\s\S]*\bendmodule\b/.test(data.code)
+      : task === 'led_blinker'
+        ? data.scope === 'bounded' &&
+          data.depth === 16 &&
+          /\bmodule\s+led_blinker\b[\s\S]*\bendmodule\b/.test(data.code) &&
+          /\bmodule\s+tb_led_blinker\b[\s\S]*\bendmodule\b/.test(b!.code)
+        : /\bmodule\s+project_top\b[\s\S]*\bendmodule\b/.test(data.code) &&
+          /\bmodule\s+tb_project_top\b[\s\S]*\bendmodule\b/.test(b!.code))
   )
     verdict = 'passed'
   return { ...data, verdict }
 }
+export const proofScope = (g: Grade) =>
+  g.scope === 'bounded' && g.depth
+    ? 'Bounded to 16 cycles, HALF_PERIOD=4, reset on cycle 1'
+    : g.scope === 'none'
+      ? 'No formal proof'
+      : g.scope
 export function gradeSummary(g: Grade, seq: number, simulated: boolean) {
   return [
-    (simulated ? 'SIMULATED · ' : '') + 'popcount16 · ' + g.verdict.toUpperCase() + ' · proposal #' + seq,
+    (simulated ? 'SIMULATED · ' : '') + g.task + ' · ' + g.verdict.toUpperCase() + ' · proposal #' + seq,
     'RTL SHA-256 ' + g.codeHash,
+    proofScope(g),
+    ...(g.bench
+      ? [
+          'Testbench SHA-256 ' + g.bench.codeHash,
+          'Tester: ' + g.bench.check.status + ' / ' + g.bench.check.detail,
+        ]
+      : []),
     g.engine,
     ...stages.map((k) => k + ' · ' + g.checks[k].status + ' · ' + g.checks[k].detail),
     g.testEscape ? 'Simulation passed but formal comparison found a mismatch.' : '',
@@ -96,7 +162,61 @@ export function pilotReply(step: string, r: Run) {
     tester: 'Expected by inspection: 0000 → 0, 0001 → 1, FFFF → 16.\n' + summary,
     summary: 'popcount16 · ' + summary,
   }
+  if (r.config.verification === 'led_blinker') {
+    return (
+      (
+        {
+          manager: 'Design one enabled blinker. Check exact timing, pause, resume and synchronous reset.',
+          implementer: svFence(!r.round && r.config.revisionDemo ? brokenBlinker : blinker),
+          reviewer: 'PASS\nProceed to independent timing tests. Scripted review only.',
+          tester: svFence(blinkBench),
+          summary: 'led_blinker · ' + summary + '\n' + (record?.bench?.check.detail ?? ''),
+        } as Record<string, string>
+      )[step] ?? 'Scripted specialist response.'
+    )
+  }
   return replies[step] ?? 'Scripted specialist response.'
+}
+export function demoBlinker(reply: string, bench: string) {
+  const code = sourceBlock(reply),
+    test = sourceBlock(bench)
+  if (![blinker, brokenBlinker].includes(code) || test !== blinkBench) throw Error('Unknown blinker fixture.')
+  const ok = code === blinker
+  const pass = { status: 'passed', detail: 'Simulated check' }
+  const fail = { status: 'failed', detail: 'Simulated defect: enable ignored' }
+  return validateGrade(
+    {
+      task: 'led_blinker',
+      replyHash: digest(reply),
+      code,
+      codeHash: digest(code),
+      bench: {
+        replyHash: digest(bench),
+        code: test,
+        codeHash: digest(test),
+        check: ok ? pass : { status: 'skipped', detail: 'Fix design first' },
+      },
+      engine: 'Simulated example. No tools ran.',
+      accepted: ok,
+      testEscape: false,
+      scope: 'bounded',
+      depth: 16,
+      checks: {
+        static: pass,
+        compile: pass,
+        lint: pass,
+        synthesis: pass,
+        simulation: ok ? pass : fail,
+        formal: {
+          status: ok ? 'passed' : 'failed',
+          detail: 'Simulated comparison bounded to 16 cycles at HALF_PERIOD=4',
+        },
+      },
+    },
+    reply,
+    'led_blinker',
+    bench,
+  )
 }
 // Demo never starts a worker. The local Pilot uses the same inputs with real tools.
 export function simulatedGrade(reply: string) {

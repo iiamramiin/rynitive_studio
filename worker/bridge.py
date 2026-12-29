@@ -9,7 +9,7 @@ import rtlgym
 from rtlgym import checks, tools
 
 TASK = "popcount16"
-LIMIT = 160000
+LIMIT = 320000
 STAGES = ("static", "compile", "lint", "simulation", "synthesis", "formal")
 RESOURCE = re.compile(r"timeout after|timed out|time limit|budget exhausted|out of memory|"
                       r"cannot allocate|segmentation fault|killed by|tool not found|"
@@ -88,44 +88,71 @@ def summarize(result):
     return out
 
 
-def grade(reply, task, engine, evaluate=rtlgym.evaluate):
-    code = checks.extract_code(reply, TASK)
-    policy = checks.static_check(code, TASK)
-    complete = checks.has_complete_module(code, TASK)
-    data = dict(task=TASK, replyHash=digest(reply), code=code, codeHash=digest(code),
+def grade(reply, task, engine, evaluate=rtlgym.evaluate, bench_reply=None):
+    from benches import source_block, allowed, exercise, custom_checks
+    name = task.id if task else "custom"
+    top = task.top if task else "project_top"
+    code = checks.extract_code(reply, top) if name == TASK else source_block(reply)
+    policy = checks.static_check(code, top)
+    complete = checks.has_complete_module(code, top)
+    data = dict(task=name, replyHash=digest(reply), code=code, codeHash=digest(code),
                 engine=engine, accepted=False, testEscape=False, scope="none")
-    if not complete or not policy.ok:
+    if not complete or not policy.ok or (name != TASK and not allowed(code, top)):
         stages = {k: check("skipped", "Static rejection") for k in STAGES}
-        message = "; ".join(policy.violations) if complete else "Return one complete module popcount16."
+        message = "; ".join(policy.violations) or f"Return one complete module {top} in one systemverilog fence."
         stages["static"] = check("failed", message)
+    elif not task:
+        stages = custom_checks(code, top, check, decision)
     else:
         r = evaluate(task, code, use_cache=False, use_formal=True)
-        if r.task_id != TASK or r.code_sha != digest(code)[:12]:
+        if r.task_id != name or r.code_sha != digest(code)[:12]:
             raise ValueError("Uncorrelated evaluator result")
         stages = summarize(r)
         scope = ("exhaustive" if r.formal_complete else "bounded") if r.formal_status in ("pass", "fail") else "none"
         data.update(accepted=r.accepted, testEscape=r.test_escape, scope=scope)
+        if name == "led_blinker" and scope == "bounded":
+            if r.formal_depth != 16 or r.formal_params != {"HALF_PERIOD": 4}:
+                raise ValueError("Unexpected sequential proof")
+            data["depth"] = r.formal_depth
+    if name != TASK:
+        bench = source_block(bench_reply)
+        required = STAGES if task else ("static", "compile", "lint", "synthesis")
+        result, repair = check("skipped", "Fix the design first"), None
+        if all(stages[k]["status"] == "passed" for k in required):
+            result, repair = exercise(code, bench, top, task)
+            if not task:
+                stages["simulation"] = result
+                data["accepted"] = result["status"] == "passed"
+        data["bench"] = dict(replyHash=digest(bench_reply), code=bench, codeHash=digest(bench), check=result)
+        if repair:
+            data["bench"]["repair"] = repair
+        data["accepted"] = data["accepted"] and result["status"] == "passed"
     return dict(**data, checks=stages)
 
 
 def handle(request):
-    if request.get("task") != TASK or request.get("op") not in ("probe", "grade"):
+    name = request.get("task")
+    if name not in (TASK, "led_blinker", "custom") or request.get("op") not in ("probe", "grade"):
         raise ValueError()
-    task = rtlgym.load_task(TASK)
-    if rtlgym.__version__ != "0.3.0" or task.id != TASK or task.top != TASK or not task.has_formal:
+    task = None if name == "custom" else rtlgym.load_task(name)
+    if rtlgym.__version__ != "0.3.0" or (task and (task.id != name or task.top != name or not task.has_formal)):
         return {"error": "incompatible"}
     tools.require_tools()
     versions = tools.tool_versions()
     if not shutil.which("vvp") or "missing" in versions.values():
         return {"error": "unavailable"}
-    engine = f"RTLgym {rtlgym.__version__} · task {task.fingerprint()} · " + " · ".join(
+    key = task.fingerprint() if task else "custom simulation"
+    engine = f"RTLgym {rtlgym.__version__} / task {key} / " + " / ".join(
         f"{tool} {value[:70]}" for tool, value in versions.items())
     if request["op"] == "probe":
-        return {"ready": True, "task": TASK, "version": 1}
+        return {"ready": True, "task": name, "version": 1 if name == TASK else 2}
     reply = request["reply"]
     if not isinstance(reply, str) or not 0 < len(reply) <= 24000:
         raise ValueError()
-    return grade(reply, task, engine)
+    bench = request.get("bench")
+    if name != TASK and (not isinstance(bench, str) or not 0 < len(bench) <= 24000):
+        raise ValueError()
+    return grade(reply, task, engine, bench_reply=bench)
 
 
 if __name__ == "__main__":

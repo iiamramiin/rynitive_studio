@@ -4,8 +4,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { validateGrade, type Verifier } from './verification.ts'
+import type { Verification } from './domain.ts'
 
-export const image = 'rynitive-rtlgym:0.3.0-1'
+export const image = 'rynitive-rtlgym:0.3.0-2'
 const windows = process.platform === 'win32'
 export function desktopPaths(env: NodeJS.ProcessEnv) {
   return [
@@ -27,7 +28,7 @@ export class WorkerIssue extends Error {
 const unavailable = () =>
   new WorkerIssue(
     'unavailable',
-    'RTLgym unavailable. Start Docker Desktop in Linux mode and build the local worker. See README. Resume to retry.',
+    'RTLgym unavailable. Start Docker Desktop in Linux mode and run Setup-RTLgym.cmd for worker 0.3.0-2. Resume to retry.',
   )
 const invalid = () =>
   new WorkerIssue(
@@ -94,7 +95,7 @@ export async function invoke(payload: object, signal: AbortSignal) {
       proc.stderr.resume()
       proc.stdout.on('data', (chunk: Buffer) => {
         size += chunk.length
-        if (size > 192 * 1024) stop()
+        if (size > 384 * 1024) stop()
         else chunks.push(chunk)
       })
       proc.on('error', () => {
@@ -131,19 +132,20 @@ export async function invoke(payload: object, signal: AbortSignal) {
 export class LocalWorker implements Verifier {
   constructor(private transport = invoke) {}
   private async request(body: object, signal: AbortSignal) {
-    const result = (await this.transport({ task: 'popcount16', ...body }, signal)) as any
+    const result = (await this.transport(body, signal)) as any
     if (result?.error === 'unavailable' || result?.error === 'incompatible') throw unavailable()
     if (!result || result.error) throw invalid()
     return result
   }
-  async probe(signal: AbortSignal) {
-    const data = await this.request({ op: 'probe' }, signal)
-    if (data.ready !== true || data.task !== 'popcount16' || data.version !== 1) throw invalid()
+  async probe(signal: AbortSignal, task: Verification = 'popcount16') {
+    const data = await this.request({ op: 'probe', task }, signal)
+    if (data.ready !== true || data.task !== task || data.version !== (task === 'popcount16' ? 1 : 2))
+      throw invalid()
   }
-  async grade(reply: string, signal: AbortSignal) {
-    const result = await this.request({ op: 'grade', reply }, signal)
+  async grade(reply: string, signal: AbortSignal, task: Verification = 'popcount16', bench?: string) {
+    const result = await this.request({ op: 'grade', task, reply, ...(bench ? { bench } : {}) }, signal)
     try {
-      return validateGrade(result, reply)
+      return validateGrade(result, reply, task, bench)
     } catch {
       throw invalid()
     }

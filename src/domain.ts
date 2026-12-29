@@ -3,6 +3,12 @@ import { operation, type Result } from './project.ts'
 import metadata from '../package.json' with { type: 'json' }
 
 export const appName = metadata.productName
+export const ledTask =
+  'Create a SystemVerilog LED blinker from scratch. Module led_blinker has one-bit inputs clk, rst_n, enable and output led. Integer parameter HALF_PERIOD defaults to 4 and supports positive values including 1. On a rising clock edge a low synchronous reset clears the count and turns the LED off, even when paused. Toggle after exactly HALF_PERIOD enabled edges. Hold count and LED while disabled. Use one clock. Test periods 1, 3 and 4, reset priority, exact timing, pause before a toggle and resume.'
+export type Verification = 'popcount16' | 'led_blinker' | 'custom'
+export const withBench = (v?: Verification) => v === 'led_blinker' || v === 'custom'
+export const taskFor = (c: Config) =>
+  c.verification === 'led_blinker' ? ledTask : c.verification === 'popcount16' ? pilotTask : c.task
 export const pilotTask =
   'Design a purely combinational SystemVerilog module popcount16(input logic [15:0] x, output logic [4:0] count). Return the number of set bits in x, 0 through 16. No clock, state or testbench. Provide one complete, self-contained module.'
 
@@ -26,7 +32,7 @@ export const settings = z
     retries: z.number().int().min(0).max(3),
     manual: z.boolean(),
     revisionDemo: z.boolean(),
-    verification: z.literal('popcount16').optional(),
+    verification: z.enum(['popcount16', 'led_blinker', 'custom']).optional(),
     fixture: z.enum(['good_loop', 'bug_width', 'escape_rare_input']).optional(),
     model: z.string().regex(/^gpt-[a-z0-9.-]{1,64}$/),
   })
@@ -102,7 +108,8 @@ export function order(c: Config): string[] {
   }
   if (!needs('reviewer', 'implementer') || !needs('tester', 'reviewer'))
     throw Error('Review must follow implementation and testing must follow review.')
-  if (c.verification) done.splice(done.indexOf('implementer') + 1, 0, 'rtlgym')
+  if (c.verification)
+    done.splice(done.indexOf(withBench(c.verification) ? 'tester' : 'implementer') + 1, 0, 'rtlgym')
   return [...done, 'summary']
 }
 export type Mode = 'demo' | 'live' | 'pilot'

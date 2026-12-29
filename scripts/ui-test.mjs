@@ -567,6 +567,58 @@ try {
   assert((await page.locator('.inspector').innerText()).includes('You chose PASS'))
   assert.equal(fs.readFileSync(path.join(records, damaged), 'utf8'), '{"state":\n{}\n')
   console.log('PASS · owner verdict for an unclear review, damaged run file skipped and named')
+  const home = path.join(tmp, 'Rynitive Projects')
+  const blinkerFolder = path.join(home, 'Blinker Lab')
+  fs.mkdirSync(blinkerFolder, { recursive: true })
+  shell.dialog.showOpenDialogSync = (_, options) => {
+    assert.equal(options.defaultPath, fs.realpathSync.native(home))
+    return [blinkerFolder]
+  }
+  await button('New project').click()
+  await page.getByLabel('Project name').fill('Blinker Lab')
+  await button('Choose folder').click()
+  await button('Blinker Lab').waitFor()
+  assert.equal((await state()).current, undefined)
+  const selector = page.getByLabel('Verification', { exact: true })
+  assert.equal(await selector.inputValue(), '')
+  await selector.selectOption('custom')
+  await page.getByText(/Describe the ports/).waitFor()
+  await selector.selectOption('led_blinker')
+  await button('Save workflow').click()
+  assert.match(await page.locator('.inspector').innerText(), /Create a SystemVerilog LED blinker/)
+  await button('Live').click()
+  await button('Run live').waitFor()
+  assert.equal(await button('Check Live recovery').count(), 0)
+  await button('Demo').click()
+  await button('Run demo').click()
+  await page.locator('.entry.completed').waitFor({ timeout: 16000 })
+  await page.locator('.grade-link').click()
+  assert.match(await page.locator('.evidence').innerText(), /Tester testbench/i)
+  assert.equal(await page.locator('.evidence section').count(), 7)
+  await snap('led-grade')
+  await button('Project files').click()
+  await page.locator('.suggestions button').first().waitFor()
+  assert.equal(await page.locator('.suggestions button').count(), 2)
+  for (const file of ['led_blinker.sv', 'tb_led_blinker.sv']) {
+    await page
+      .locator('.suggestions button')
+      .filter({ hasText: new RegExp('^' + file.replace('.', '\\.')) })
+      .click()
+    assert.equal(await page.getByLabel('Project-relative file').inputValue(), file)
+    await button('Preview change').click()
+    confirmNext = true
+    await button('Approve change').click()
+    await button(file).waitFor()
+    await editor.waitFor()
+  }
+  const ledRun = (await state()).current
+  const measured = ledRun.events.find((e) => e.grade).grade
+  const ledDir = (await state()).projects.find((p) => p.id === ledRun.project).folder
+  assert.equal(fs.readFileSync(path.join(ledDir, 'led_blinker.sv'), 'utf8'), measured.code)
+  assert.equal(fs.readFileSync(path.join(ledDir, 'tb_led_blinker.sv'), 'utf8'), measured.bench.code)
+  assert.equal(ledDir, fs.realpathSync.native(blinkerFolder))
+  assert.equal((await state()).projects.filter((p) => p.config.name === 'Blinker Lab').length, 1)
+  console.log('PASS New project, shared folder, settings, demo grade, RTL and testbench proposals')
   fs.unlinkSync(entry)
   assert.deepEqual(failures, [])
   console.log('PASS · main process reload, saved approvals, pause, RTLgym Demo correction and evidence')

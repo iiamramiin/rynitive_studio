@@ -60,6 +60,16 @@ The empty starting workspace has Node 24, npm 11, Chromium and a Linux Codex CLI
 
 Each JSONL commit contains a public event and the controller checkpoint. A handoff pointer preserves the original prompt across a shutdown. Legacy journals use an open handoff after the last committed reply. Approval, dispatch and accepted turn IDs remain distinct. Restart never launches a run. An explicit resume checks registration and consent for Live, then reconciles pending work against full items from paginated local thread history. A single correlated completed public answer is required. An in-progress result stays paused and ambiguous history stops. A pause requested during a turn takes effect at the next safe boundary.
 
+## Paired design and testbench submissions in 0.4.0
+
+All designs use the same **New project** dialog. The native picker suggests an existing `Rynitive Projects` directory if it contains the last registered project or sits beside it. Otherwise Windows supplies the starting location. The user selects a project folder and chooses the verification mode separately. Studio imports no sources and starts no model during project creation. The packaged worker builder can reuse the original image as a local base or build the pinned RTLgym dependencies from scratch.
+
+For LED and custom tasks the controller places verification after the Tester. A submission references the Implementer reply and the later Tester reply. Each must contain one SystemVerilog fence. Studio correlates the task, both replies, both normalized sources, their hashes, the stage results and proof scope. The Markdown report includes both files. Successful paired runs offer the exact graded pair for separate user approval. No agent receives a shell.
+
+The LED task uses a trusted phase-counter reference, cocotb tests and an active-low reset in a 16-step Yosys comparison at half-period 4. The Tester bench must pass the reference, fail on an ignored-enable mutation with a fatal assertion, then pass the candidate. A test-quality failure retries the Tester. A design failure restarts implementation, review and testing. Infrastructure interruptions preserve both replies. The custom task runs only static, compile, lint, synthesis and simulation checks. Its formal stage is explicitly skipped because it has no independent reference. Its verdict is limited by the generated testbench.
+
+The fixed worker passes only hard-coded arguments and file names to its subprocesses. The bench and RTL are untrusted data in isolated temporary files. A conservative subset of system tasks permits assertions and completion reporting. The container still provides the isolation boundary. The host neither executes these files nor mounts a project directory.
+
 ## RTLgym worker on Windows
 
 In 0.2.0, the builder and the runtime look for `resources\bin\docker.exe` under `%ProgramFiles%\Docker\Docker` and then `%LOCALAPPDATA%\Programs\DockerDesktop`. They use the local `npipe:////./pipe/docker_engine` endpoint. Studio does not search PATH, use a remote Docker context or run candidate RTL directly on Windows.
@@ -68,7 +78,7 @@ If neither executable exists, Studio pauses before contacting the engine. If the
 
 The optional popcount16 stage sits between the Implementer and review. Demo uses labeled simulated checks. Pilot uses fixed candidate fixtures with the real worker. Live keeps the existing ChatGPT plan adapter. The controller probes the worker before the first real benchmark handoff. The fixed local Docker CLI runs with an empty configuration and minimal environment, Linux networking disabled, read-only root, no host mounts, bounded tmpfs, CPU, memory, process limits and a wall deadline. The image is built separately from verified RTLgym inputs. The trusted computing base includes the local Docker daemon, locally built image, Python and grading tools.
 
-The bridge extracts the module and calls the Python evaluator with caching disabled and formal comparison enabled. Only bounded structured diagnostics, the candidate, hashes and tool metadata return over stdout. The host validates task, schema, proposal hash, candidate hash and proof scope. A Grade event and next step commit together. The retry budget is shared with review. Inconclusive checks preserve the same proposal. Cancel discards late results. The immutable grade remains distinct from the Manager’s interpretation. Project paths, reference RTL, testbench source, account state and tokens never appear in the grading request.
+The bridge extracts the module and calls the Python evaluator with caching disabled and formal comparison enabled. Only bounded structured diagnostics, the candidate, hashes and tool metadata return over stdout. The host validates task, schema, proposal hash, candidate hash and proof scope. A Grade event and next step commit together. The retry budget is shared with review. Inconclusive checks preserve the same proposal. Cancel discards late results. The immutable grade remains distinct from the Manager’s interpretation. Project paths, reference RTL, built-in test source, account state and tokens never appear in the grading request.
 
 ## Integration review
 

@@ -76,6 +76,24 @@ export function proposals(run: Run | undefined, e: Entry): Proposal[] {
   const by =
     e.source + ' · ' + (run.config.agents.find((x) => x.id === e.agent)?.name ?? e.agent) + ' #' + e.seq
   const result: Proposal[] = []
+  // Use the two exact snapshots from the same successful submission. The
+  // original replies (including failed attempts) remain visible in the log.
+  if (run.config.verification === 'led_blinker' || run.config.verification === 'custom') {
+    const event = run.events.findLast((x) => x.grade?.bench && x.grade.verdict === 'passed')
+    if (event?.grade?.bench) {
+      const pos = event.refs?.indexOf(e.seq)
+      if (pos !== 0 && pos !== 1) return []
+      const top = event.grade.task === 'led_blinker' ? 'led_blinker' : 'project_top'
+      return [
+        {
+          origin: { run: run.id, seq: e.seq, block: 0 },
+          by: by + ' / ' + (event.source === 'demo' ? 'simulated ' : '') + 'grade #' + event.seq,
+          file: (pos === 0 ? '' : 'tb_') + top + '.sv',
+          content: pos === 0 ? event.grade.code : event.grade.bench.code,
+        },
+      ]
+    }
+  }
   const add = (item: Partial<Proposal>) =>
     result.push({ origin: { run: run.id, seq: e.seq, block: result.length }, by, ...item })
   const suffix: Record<string, string> = {

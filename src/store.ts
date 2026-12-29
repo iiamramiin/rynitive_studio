@@ -68,6 +68,9 @@ export function markdown(r: Run) {
       literal(e.text),
       '',
       ...(e.grade ? ['Extracted candidate · ' + e.grade.codeHash, '', literal(e.grade.code), ''] : []),
+      ...(e.grade?.bench
+        ? ['Tester source · ' + e.grade.bench.codeHash, '', literal(e.grade.bench.code), '']
+        : []),
     ]),
   ].join('\n')
 }

@@ -31,7 +31,7 @@ import {
 } from 'lucide-react'
 import {
   appName,
-  pilotTask,
+  taskFor,
   type Action,
   type Bridge,
   type Snapshot,
@@ -107,11 +107,10 @@ function App() {
     events = r?.events ?? [],
     history = s.runs.filter((x) => x.project === project)
   const historical =
-    !!r &&
-    JSON.stringify(r.config) !==
-      JSON.stringify(p.config.verification ? { ...p.config, task: pilotTask } : p.config)
-  const task = config.verification ? pilotTask : config.task
-  const nextMode = mode === 'pilot' && !p.config.verification ? 'demo' : mode
+    !!r && JSON.stringify(r.config) !== JSON.stringify({ ...p.config, task: taskFor(p.config) })
+  const task = r?.config.task ?? taskFor(config)
+  const custom = p.config.verification === 'custom'
+  const nextMode = mode === 'pilot' && (!p.config.verification || custom) ? 'demo' : mode
   const lastGrade = events.findLast((e) => e.type === 'grade')
   const live = r?.mode === 'live',
     watching = !!r && s.active === r.id
@@ -182,9 +181,24 @@ function App() {
       {e.grade ? (
         <div className="evidence">
           <strong className={e.grade.verdict}>
-            {e.source === 'demo' ? 'Simulated · ' : ''}popcount16 · {e.grade.verdict}
+            {e.source === 'demo' ? 'Simulated · ' : ''}
+            {e.grade.task} · {e.grade.verdict}
           </strong>
           <small>{e.grade.engine}</small>
+          {e.grade.bench && (
+            <section>
+              <b>
+                Tester testbench{' '}
+                <span className={e.grade.bench.check.status}>{e.grade.bench.check.status}</span>
+              </b>
+              <pre>{e.grade.bench.check.detail}</pre>
+              <small>Testbench SHA-256 · {e.grade.bench.codeHash}</small>
+              <details>
+                <summary>Tested source</summary>
+                <pre>{e.grade.bench.code}</pre>
+              </details>
+            </section>
+          )}
           {Object.entries(e.grade.checks).map(([k, c]) => (
             <section key={k}>
               <b>
@@ -342,7 +356,7 @@ function App() {
         </button>
         <div className="switch" title="Mode for the next run">
           {(['demo', 'pilot', 'live'] as const)
-            .filter((m) => m !== 'pilot' || p.config.verification)
+            .filter((m) => m !== 'pilot' || (p.config.verification && !custom))
             .map((m) => (
               <button
                 key={m}
@@ -377,7 +391,7 @@ function App() {
         ) : (
           <button
             className="primary"
-            disabled={!!s.active || sess.connecting}
+            disabled={!!s.active || sess.connecting || (custom && nextMode !== 'live')}
             onClick={async () => {
               if (mode === 'live' && !sess.allowed) {
                 alert('Continue with ChatGPT before launching a live workflow.')
@@ -389,11 +403,11 @@ function App() {
             }}
           >
             <Play fill="currentColor" />
-            Run {nextMode}
+            {custom && nextMode !== 'live' ? 'Select Live' : 'Run ' + nextMode}
           </button>
         )}
       </div>
-      {nextMode === 'live' && !s.active && !r?.recoveryCheck && (
+      {nextMode === 'live' && !p.config.verification && !s.active && !r?.recoveryCheck && (
         <div className="banner">
           Check recovery with one Manager turn. Uses Plus allowance. No project source or RTLgym.
           <button
@@ -594,7 +608,7 @@ function App() {
           <div className="inspector" key={agent || message?.seq || 'brief'}>
             <div className="eyebrow">{historical ? 'Saved task · historical run' : 'Task brief'}</div>
             <p className={config.verification ? 'task benchmark-task' : 'task'}>{task}</p>
-            {!config.verification && task.length > 220 && (
+            {(!config.verification || config.verification === 'custom') && task.length > 220 && (
               <button onClick={() => show('task')}>View full task</button>
             )}
             {config.verification && (
@@ -607,7 +621,7 @@ function App() {
                 RTLgym ·{' '}
                 {lastGrade
                   ? 'Latest #' + lastGrade.seq + ' · ' + (lastGrade.grade?.verdict ?? 'check worker')
-                  : 'popcount16'}
+                  : config.verification}
               </button>
             )}
             <div className="facts">
@@ -629,7 +643,7 @@ function App() {
                     <h3>{label(config, agent)}</h3>
                     <small>
                       {agentConfig?.role ??
-                        (agent === 'rtlgym' ? 'popcount16 verification' : 'Local workspace')}
+                        (agent === 'rtlgym' ? config.verification + ' verification' : 'Local workspace')}
                     </small>
                   </div>
                 </div>
@@ -772,8 +786,8 @@ function App() {
               />
             </label>
             <p>
-              Choose a local folder for this project. Source files stay private until you explicitly append
-              text to the task.
+              Choose a separate folder for this project. In Rynitive Projects, use New folder and select the
+              folder you created. Source files stay private until you append text to the task.
             </p>
             <footer>
               <button onClick={() => show('')}>Cancel</button>

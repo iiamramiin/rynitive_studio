@@ -1,4 +1,4 @@
-# Rynitive Studio · Windows 0.3.0
+# Rynitive Studio · Windows 0.4.0
 
 A personal desktop console for a manager, implementer, reviewer, tester and up to four additional specialists. The included counter example exercises response-based orchestration. Each real role uses a separate local Codex thread. The controller sends the public output of completed turns as input to later turns.
 
@@ -6,13 +6,13 @@ A personal desktop console for a manager, implementer, reviewer, tester and up t
 
 ## Start from this source folder on Windows 11 x64
 
-Close older Studio windows first. The launcher opens 0.3.0. Settings and histories stay in AppData. Avoid opening new journals with an older app.
+Close older Studio windows first. The launcher opens 0.4.0. Settings and histories stay in AppData. Avoid opening new journals with an older app.
 
 1. Double-click `Start-Rynitive-Studio.cmd` in File Explorer. Keep its window open during setup. When the packaged folder already exists the launcher opens it directly. The first build from source needs internet access to nodejs.org, npm and GitHub. It uses a compatible Node.js 24 installation when available. Otherwise it downloads Node.js 24.24.0 x64, verifies its SHA-256 and extracts it under `.check` for this project only.
-2. Setup installs the locked dependencies with `npm ci`, which replaces the generated `node_modules` folder, then builds and opens `release\Rynitive Studio 0.3.0\Rynitive Studio.exe`. There is no install location prompt. On later launches the script reuses the existing build. To rebuild after editing source, close the app and move the existing `release\Rynitive Studio 0.3.0` folder aside first.
+2. Setup installs the locked dependencies with `npm ci`, which replaces the generated `node_modules` folder, then builds and opens `release\Rynitive Studio 0.4.0\Rynitive Studio.exe`. There is no install location prompt. On later launches the script reuses the existing build. To rebuild after editing source, close the app and move the existing `release\Rynitive Studio 0.4.0` folder aside first.
 3. In **Counter lab**, leave **Demo** selected and click **Run demo**. Click an arrow timestamp or a timeline entry to read the message in **Inspector**. **Event log** includes lifecycle events. **Report** reveals the Markdown file in Explorer. Demo needs no account.
 
-To relocate the application, close it and move the whole `release\Rynitive Studio 0.3.0` folder. Open `Rynitive Studio.exe` at its new location. The launcher in the source folder always looks under `release`. Your settings and run history remain in `%APPDATA%\Rynitive Studio`.
+To relocate the application, close it and move the whole `release\Rynitive Studio 0.4.0` folder. Open `Rynitive Studio.exe` at its new location. The launcher in the source folder always looks under `release`. Your settings and run history remain in `%APPDATA%\Rynitive Studio`.
 
 ## Start from a portable Windows ZIP
 
@@ -61,6 +61,20 @@ The **Read-only** tab accepts only those five forms. Studio supplies validated p
 
 The editor accepts UTF-8 up to 512 KiB with consistent LF or CRLF endings. It preserves the byte-order mark and line endings. Basic highlighting covers files up to 80,000 characters. Use ordinary relative names without dot-prefixed components, links or traversal. Reviews expire after ten minutes. Finish active runs before accepting changes. The local `workspace.jsonl` records decisions, operation types, hashes and proposal references separately from run reports. It excludes file contents and terminal output.
 
+## Create LED Blinker with agents
+
+1. Open Studio, click **+**, enter a project name and click **Choose folder**. Use **New folder** to create a separate folder for this project under `Rynitive Projects`. Select that subfolder and click **Select Folder**. Studio suggests `Rynitive Projects` if it contains your most recently registered project or sits beside it. You can choose another local folder.
+2. In **Project & task > Verification**, select **RTLgym · LED blinker** and click **Save workflow**. The fixed brief starts with the specification alone. The original text review and local files are preserved.
+3. For **Live** or **Pilot**, complete [worker setup](#set-up-real-rtlgym-checks) once for this worker version. Choose **Live > Run live** to have Codex create both files. Review the [plan requirements](#plus-only-live-use) and confirm the native prompt only if they are met. **Pilot** uses scripted files and the real worker. **Demo** simulates both.
+4. The Manager plans, the Implementer proposes `led_blinker.sv`, the Reviewer checks it and the Tester writes `tb_led_blinker.sv`. The worker checks both before the Manager summarizes. **Grade** shows the two hashes, independent tests and formal result. A failing design goes back to the Implementer. A weak test goes back to the Tester. The shared retry limit applies.
+5. Open **Project files > Run proposals**. Select a file, confirm its target, choose **Preview change > Approve change > Save file**. Repeat for the second file. Studio never silently overwrites project sources.
+
+The simulation default is four enabled edges per toggle. The independent cocotb tests exercise reset, pause, resume and exact timing. Yosys compares 16 steps at `HALF_PERIOD=4` with reset active on the first step. This bound leaves longer traces and other parameter values outside the proof. The agent testbench must also pass the reference and catch a broken version that ignores enable.
+
+## Other custom projects
+
+Choose **RTLgym tools · Custom RTL + testbench** and describe ports, behavior and test cases in **Task**. This Live workflow expects one synthesizable `project_top` and a self-checking `tb_project_top`. The worker uses RTLgym checks and tool runners for Icarus, Verilator and Yosys. Success means the generated bench ran and the required tool checks passed. There is no independent reference or formal proof for custom tasks. Review the tests for coverage. The worker accepts SystemVerilog source in the role replies. It never loads project Python, shell commands or local test scripts.
+
 ## Try the popcount16 workflow
 
 1. Open **Configure → Project & task**. Find **Verification** between the project folder and **Task**. Open the dropdown showing **Text review only** and select **RTLgym · popcount16**. Studio preserves the original task. Select **Text review only** again to restore it.
@@ -74,7 +88,7 @@ The editor accepts UTF-8 up to 512 KiB with consistent LF or CRLF endings. It pr
 | Pilot | Scripted, with selected RTLgym fixture | Local Linux worker | None |
 | Live | Codex via the authorized ChatGPT plan | Local Linux worker when the benchmark is selected | Requires native confirmation on every start or resume |
 
-**Pilot** appears only for the benchmark. Starting designs apply to Demo and Pilot. Live asks Codex for the implementation. Studio records a digest of the public proposal, the exact extracted SystemVerilog, its SHA-256, diagnostics and check results. A failed check can send the evidence back to the Implementer under the shared correction budget. Once a proposal passes, the Reviewer can disagree but cannot overrule the grade. Studio records the disagreement as a **review-note**, tells the Manager and spends no correction. The final Manager handoff includes the accepted result. Read the Grade event for measured evidence. A model summary is a separate public reply.
+**Pilot** is available for popcount16 and LED blinker. Starting designs apply to Demo and Pilot. Live asks Codex for the implementation. Studio records a digest of the public proposal, the exact extracted SystemVerilog, its SHA-256, diagnostics and check results. A failed check can send the evidence back to the Implementer under the shared correction budget. Once a proposal passes, the Reviewer can disagree but cannot overrule the grade. Studio records the disagreement as a **review-note**, tells the Manager and spends no correction. The final Manager handoff includes the accepted result. Read the Grade event for measured evidence. A model summary is a separate public reply.
 
 ### Set up real RTLgym checks
 
@@ -85,7 +99,7 @@ The editor accepts UTF-8 up to 512 KiB with consistent LF or CRLF endings. It pr
 1. Complete [Docker Desktop installation for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) in a standard location. A downloaded installer alone does not provide the Docker CLI. Open Docker Desktop and, if you agree to its terms, continue with **Linux containers**.
    If **Welcome to Docker** offers **Skip**, you can continue without signing in. This screen is separate from the license agreement.
 2. Wait for the engine to start. In a new PowerShell window, run `docker --host npipe:////./pipe/docker_engine info`. Look for `OSType: linux` under **Server**. If the client is missing, check the [locations Studio uses](ARCHITECTURE.md#rtlgym-worker-on-windows). If the server is unreachable, check Docker Desktop's startup status.
-3. Use the Studio **source folder** with dependencies installed, Python 3.11 or newer and the reviewed [RTLgym checkout](https://github.com/iiamramiin/rtlgym/tree/4e714b7744acf2e09e7e3b69ae200e15e5252ef1) in a sibling folder named `rtlgym`. Double-click `Setup-RTLgym.cmd`. It checks the source files, builds `rynitive-rtlgym:0.3.0-1` and tests three designs and a correction workflow. The build downloads Ubuntu packages, cocotb and the pinned sv2v release. Grading runs offline.
+3. Use the Studio **source folder** with dependencies installed, Python 3.11 or newer and the reviewed [RTLgym checkout](https://github.com/iiamramiin/rtlgym/tree/4e714b7744acf2e09e7e3b69ae200e15e5252ef1) in a sibling folder named `rtlgym`. Double-click `Setup-RTLgym.cmd`. It checks the source files, builds `rynitive-rtlgym:0.3.0-2` and checks LED blinker, custom RTL, the three popcount16 fixtures and a correction workflow. The build downloads Ubuntu packages, cocotb and the pinned sv2v release. Grading runs offline.
 4. Wait for **Worker checks passed**. The good loop must pass, the width bug must fail simulation at `0xFFFF`, and the rare-input design must pass simulation and fail formal comparison at `0xBEEF`. The correction must then pass and the saved report must match.
 5. To continue a paused Pilot, select it in history and click **Resume**. The highlighted **Demo** button sets the mode for a new run. **Resume** keeps the saved mode. To start a new benchmark, select **Pilot** and then **Run pilot**.
 
@@ -99,7 +113,7 @@ npm.cmd run build:rtl
 npm.cmd run test:rtl
 ```
 
-The worker has no project mounts, host credentials or network access. It receives the public Implementer reply on stdin in a disposable container. The reviewed task, reference RTL and testbench are built into the image. Preflight runs before the first Pilot or benchmark Live handoff. A missing worker, timeout, inconclusive result or skipped proof pauses the run. Fix the cause and select **Resume**. A confirmed failure counts even when another check could not finish. For example, formal cannot check a design with latches, but the latches fail synthesis and go back to the Implementer. A pending check reuses the saved proposal. No correction is charged for an infrastructure problem. A preflight has a 30-second deadline. Grading uses the shorter of the configured turn limit and five minutes. Docker never pulls a missing image at run time.
+The worker has no project mounts, host credentials or network access. It receives the public Implementer reply and, for LED or custom projects, the Tester reply on stdin. Built-in benchmarks include independent reference RTL and tests in the image. Preflight runs before the first Pilot or benchmark Live handoff. A missing worker, timeout, inconclusive result or missing required proof pauses the run. Fix the cause and select **Resume**. A confirmed failure counts even when another check could not finish. For example, formal cannot check a design with latches, but the latches fail synthesis and go back to the Implementer. A pending check reuses the saved proposal. No correction is charged for an infrastructure problem. A preflight has a 30-second deadline. Grading uses the shorter of the configured turn limit and five minutes. Docker never pulls a missing image at run time.
 
 ## Plus-only live use
 
@@ -181,10 +195,10 @@ npm.cmd run package:win
 - The test suite uses synthetic identity data, local HTTP callbacks, temporary stores and stdio fixtures. The protocol probe starts the pinned native CLI with a placeholder, initializes it and creates a read-only thread. It never sends turn/start or uses your saved login.
 - The UI test uses Microsoft Edge on Windows or the Chromium executable specified by QA_CHROMIUM. If Edge cannot start, set `$env:QA_CHROMIUM = 'C:\Program Files\Google\Chrome\Application\chrome.exe'` in PowerShell before running the UI test on a PC with Chrome at that path. It tests the production React bundle and intent handler using an isolated temporary profile and a native shell double. It never opens your account.
 - The Windows native test uses a temporary application profile and synthetic encrypted session. If Electron was installed with lifecycle scripts disabled, set `ELECTRON_WIN_ZIP` to the matching cached Windows x64 Electron ZIP. The test verifies the archive checksum. An Electron launch failure leaves native restart unverified.
-- Packaging creates `release\Rynitive Studio 0.3.0\Rynitive Studio.exe` with its runtime. Move any existing output directory first. Check the pinned dependencies and bundled license files. For reproducibility, use the lockfile and avoid substituting a global Codex binary.
+- Packaging creates `release\Rynitive Studio 0.4.0\Rynitive Studio.exe` with its runtime. Move any existing output directory first. Check the pinned dependencies and bundled license files. For reproducibility, use the lockfile and avoid substituting a global Codex binary.
 
 ## Design limits
 
-Only one workflow runs at a time. Codex uses an isolated working directory with project-instruction loading, shell tools, automatic subagents, web search, hooks and plugins disabled. Elevated operations are denied. Manual approval covers each role prompt and each proposed benchmark submission. The optional worker grades only popcount16. The owner controls source changes and terminal actions. Interactive PowerShell is reserved for the owner. Concurrent agent edits, worktrees, integrated vendor tool workflows and Git UI remain outside this version. RTLgym remains a separate MIT-licensed project. See RTLGYM-LICENSE.txt for the distributed candidate fixtures.
+Only one workflow runs at a time. Codex uses an isolated working directory with project-instruction loading, shell tools, automatic subagents, web search, hooks and plugins disabled. Elevated operations are denied. Manual approval covers each role prompt and each proposed benchmark submission. The worker supports two built-in benchmarks and custom project simulations. The owner controls source changes and terminal actions. Interactive PowerShell is reserved for the owner. Concurrent agent edits, worktrees, integrated vendor tool workflows and Git UI remain outside this version. RTLgym remains a separate MIT-licensed project. See RTLGYM-LICENSE.txt for the distributed candidate fixtures.
 
 The app starts a fresh App Server process for each live step. It checks the token first, serializes renewal near expiry and resumes each existing role thread under the plan provider. If authorization expires during a turn, the run stops. There is no automatic payment or replay. Preview behavior can change. Consult [registration](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), [App Server configuration](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server), [preview limits](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations), [App Server RPC](https://developers.openai.com/codex/app-server/) and [ChatGPT app usage controls](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites).

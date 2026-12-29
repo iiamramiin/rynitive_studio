@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { X, Plus, Trash2, FilePlus2, Check } from 'lucide-react'
-import { order, type Agent, type Project, type Config, settings, pilotTask } from '../src/domain.ts'
+import { order, type Agent, type Project, type Config, settings, taskFor } from '../src/domain.ts'
 import { Icon } from './graph'
 export function Settings({
   project,
@@ -17,6 +17,7 @@ export function Settings({
     [index, choose] = useState(-1),
     [error, warn] = useState('')
   const a = c.agents[index]
+  const fixed = c.verification === 'popcount16' || c.verification === 'led_blinker'
   const update = (patch: Partial<Config>) => set({ ...c, ...patch })
   const edit = (patch: Partial<Agent>) =>
     update({ agents: c.agents.map((agent) => (agent === a ? { ...a, ...patch } : agent)) })
@@ -153,13 +154,41 @@ export function Settings({
                     aria-label="Verification"
                     className="verify-select"
                     value={c.verification ?? ''}
-                    onChange={(e) => update({ verification: e.target.value ? 'popcount16' : undefined })}
+                    onChange={(e) =>
+                      update({ verification: (e.target.value || undefined) as Config['verification'] })
+                    }
                   >
                     <option value="">Text review only</option>
                     <option value="popcount16">RTLgym · popcount16</option>
+                    <option value="led_blinker">RTLgym · LED blinker</option>
+                    <option value="custom">RTLgym tools · Custom RTL + testbench</option>
                   </select>
                 </label>
-                {c.verification && (
+                {c.verification === 'led_blinker' && (
+                  <>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={c.revisionDemo}
+                        onChange={(e) => update({ revisionDemo: e.target.checked })}
+                      />{' '}
+                      Start Demo or Pilot with a pause bug
+                    </label>
+                    <p>
+                      Live agents write the design and testbench. Pilot uses scripted files. The worker checks
+                      timing, reset and pause, then compares 16 cycles at HALF_PERIOD=4. Demo simulates all
+                      checks.
+                    </p>
+                  </>
+                )}
+                {c.verification === 'custom' && (
+                  <p>
+                    Describe the ports and behavior of project_top below. Live agents write the RTL and
+                    tb_project_top. The isolated worker compiles, lints, synthesizes and runs the testbench.
+                    No independent reference or formal proof.
+                  </p>
+                )}
+                {c.verification === 'popcount16' && (
                   <>
                     <label>
                       Demo and Pilot starting design
@@ -181,16 +210,16 @@ export function Settings({
                   </>
                 )}
                 <label>
-                  {c.verification ? 'Fixed benchmark task' : 'Task'}
+                  {fixed ? 'Fixed benchmark task' : 'Task'}
                   <textarea
                     rows={5}
                     maxLength={16000}
-                    readOnly={!!c.verification}
-                    value={c.verification ? pilotTask : c.task}
+                    readOnly={fixed}
+                    value={taskFor(c)}
                     onChange={(e) => update({ task: e.target.value })}
                   />
                 </label>
-                {!c.verification && (
+                {!fixed && (
                   <div className="spread">
                     <button
                       onClick={async () => {
@@ -205,9 +234,11 @@ export function Settings({
                   </div>
                 )}
                 <p>
-                  {c.verification
+                  {fixed
                     ? 'Your original task is preserved. Select text review to restore it. Live sends the benchmark, role prompts, replies and public diagnostics to OpenAI.'
-                    : 'Live sends this text to OpenAI. Review it for secrets. Demo uses the counter example.'}
+                    : c.verification === 'custom'
+                      ? 'Live sends this task, appended source, replies and diagnostics to OpenAI. Review for secrets.'
+                      : 'Live sends this text to OpenAI. Review it for secrets. Demo uses the counter example.'}
                 </p>
                 <div className="nums">
                   <label>

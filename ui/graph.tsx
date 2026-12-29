@@ -186,10 +186,11 @@ export function Graph({
     groups.set(key, [...(groups.get(key) ?? []), e])
   }
   if (!r) {
-    if (c.verification) groups.set('implementer/rtlgym', [])
+    const submitter = c.verification === 'popcount16' ? 'implementer' : 'tester'
+    if (c.verification) groups.set(submitter + '/rtlgym', [])
     for (const a of c.agents)
       for (const d of a.id === 'manager' ? ['you'] : a.after)
-        groups.set((c.verification && d === 'implementer' ? 'rtlgym' : d) + '/' + a.id, [])
+        groups.set((c.verification && d === submitter ? 'rtlgym' : d) + '/' + a.id, [])
   }
   const links: Link[] = [...groups].map(([key, list]) => {
     const [source, target] = key.split('/')
