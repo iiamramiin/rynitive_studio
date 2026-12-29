@@ -2,6 +2,7 @@
 // Never read the user's real vault. The synthetic session cannot authorize inference.
 import { _electron } from 'playwright-core'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -24,6 +25,7 @@ const zip =
     : undefined)
 let executablePath = path.resolve('node_modules/electron/dist/electron.exe')
 let app
+let projectDir
 try {
   if (!fs.existsSync(executablePath)) {
     const checks = JSON.parse(fs.readFileSync('node_modules/electron/checksums.json', 'utf8'))
@@ -130,8 +132,7 @@ try {
     assert.equal(final.events.filter((e) => e.type === type).length, 5)
   const output = path.join(profile, pkg.productName, 'records', final.id + '.md')
   assert.equal(fs.readFileSync(output, 'utf8').match(/^### /gm).length, final.events.length)
-  await app.close()
-  app = undefined
+  assert.equal(final.config.steps, undefined)
   console.log(
     'PASS · native Electron, two restarts, approval and pause boundaries, five handoffs, report, Demo reset.',
   )
@@ -140,7 +141,93 @@ try {
       ? 'PASS · encrypted synthetic Windows session reloaded.'
       : 'NOT VERIFIED · Windows protected storage unavailable in this session.',
   )
+
+  // Only supply the folder picker result. Create and configure a separate project
+  // through Studio, outside its protected install directory.
+  projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rynitive-steps-'))
+  await app.evaluate(({ dialog }, folder) => {
+    const pick = dialog.showOpenDialogSync
+    dialog.showOpenDialogSync = (_, options) => {
+      dialog.showOpenDialogSync = pick
+      if (options.title !== 'Select project folder') throw Error('Unexpected file dialog')
+      return [folder]
+    }
+  }, projectDir)
+  await button('New project').click()
+  await page.getByLabel('Project name').fill('Delivery test')
+  await button('Choose folder').click()
+  const settings = page.getByRole('dialog', { name: 'Workflow settings' })
+  await settings.getByLabel('Example Projects').selectOption('led_blinker')
+  await settings.getByLabel('Approve every handoff').check()
+  await settings.getByRole('button', { name: 'Workflow steps' }).click()
+  await settings.getByLabel('Workflow template').selectOption('delivery')
+  await button('Save workflow').click()
+  await settings.waitFor({ state: 'hidden' })
+  const project = (await state()).projects.find((p) => p.config.name === 'Delivery test')
+  assert.equal(project.folder, fs.realpathSync.native(projectDir))
+  const { steps } = project.config
+  assert.deepEqual(
+    steps.map((s) => s.job),
+    ['plan', 'design', 'verification', 'review', 'documentation'],
+  )
+  const [plan, design, bench, review, document] = steps
+  assert.equal(plan.agent, review.agent)
+  assert.deepEqual(review.after, ['rtlgym'])
+
+  const approve = async (stepId) => {
+    await page.waitForFunction(async (id) => {
+      const { current, active } = (await window.desk.call({ op: 'load' })).snapshot
+      return current?.status === 'approval' && active === current.id && current.events.at(-1).stepId === id
+    }, stepId)
+    await button('Approve handoff').click()
+  }
+  await button('Run demo').click()
+  for (const id of [plan.id, design.id, bench.id, 'rtlgym']) await approve(id)
+  // Restart at the second assignment for the same agent, after the simulated grade.
+  await page.locator('.entry.grade').waitFor()
+  await button('Approve handoff').waitFor()
+  const pending = (await state()).current
+  assert.equal(pending.project, project.id)
+  assert.equal(pending.status, 'approval')
+  assert.equal(pending.events.at(-1).stepId, review.id)
+  const grade = pending.events.find((e) => e.type === 'grade')
+  assert.equal(grade.grade.verdict, 'passed')
+  assert(pending.events.at(-1).refs.includes(grade.seq))
+  await app.close()
+  page = await boot()
+  const reopened = await state()
+  assert.equal(reopened.active, undefined)
+  assert.deepEqual(reopened.current, JSON.parse(JSON.stringify(pending)))
+  assert.deepEqual(
+    reopened.projects.find((p) => p.id === project.id),
+    JSON.parse(JSON.stringify(project)),
+  )
+  assert.equal(reopened.projects.find((p) => p.id === final.project).config.steps, undefined)
+  await button('Resume').click()
+  await approve(review.id)
+  await approve(document.id)
+  await page.locator('.entry.completed').waitFor()
+  const done = (await state()).current
+  assert.equal(done.id, pending.id)
+  assert.equal(done.status, 'completed')
+  for (const type of ['handoff', 'dispatch', 'turn', 'reply'])
+    assert.deepEqual(
+      done.events.filter((e) => e.type === type).map((e) => e.stepId),
+      steps.map((s) => s.id),
+    )
+  assert.equal(done.events.filter((e) => e.type === 'grade').length, 1)
+  assert.match(
+    fs.readFileSync(path.join(projectDir, 'documentation.md'), 'utf8'),
+    /Scripted example document/,
+  )
+  assert.match(fs.readFileSync(path.join(projectDir, 'report.md'), 'utf8'), /## Review · Manager/)
+  await app.close()
+  app = undefined
+  console.log(
+    'PASS · explicit steps saved, review approval restored, Demo completed once with documentation.',
+  )
 } finally {
   if (app) await app.close().catch(() => {})
+  if (projectDir) fs.rmSync(projectDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 300 })
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 6, retryDelay: 300 })
 }

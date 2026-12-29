@@ -40,7 +40,7 @@ On December 29, 2026, all 114 tests ran and passed on Windows x64 with Node.js 2
 | Unclear review verdict | ✅ Checked | Tests covered formatted verdicts and the owner's explicit PASS or REVISE decision. |
 | Errors before dispatch | ✅ Checked | Simulated failures paused the workflow and preserved the original handoff. |
 | Interrupted turn | 🟡 Partial | Synthetic histories covered completed, missing, ambiguous and in-progress turns. No interrupted account turn was tested. |
-| Native restart | 🟡 Pending | Confirm restart and recovery in Electron with a temporary profile. |
+| Native restart | ⛔ Blocked | Electron failed to launch in the Windows test environment. Run `npm.cmd run test:native` on a Windows desktop to check both the fixed-role workflow and the saved review approval in the explicit LED workflow. |
 
 ## Phase 1.5 · RTLGym verification engine
 

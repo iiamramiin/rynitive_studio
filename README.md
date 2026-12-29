@@ -287,6 +287,7 @@ npm.cmd run package:win
 - The test suite uses synthetic identity data, local HTTP callbacks, temporary stores and stdio fixtures. The protocol probe starts the pinned native CLI with a placeholder, initializes it and creates a read-only thread. It never sends turn/start or uses your saved login.
 - The UI test uses Microsoft Edge on Windows. To use another installed Chromium browser, set `QA_CHROMIUM` to its executable. The test runs the React bundle and intent handler with a temporary profile and a simulated desktop shell.
 - The Windows native test uses a temporary application profile and synthetic encrypted session. If Electron was installed with lifecycle scripts disabled, set `ELECTRON_WIN_ZIP` to the matching cached Windows x64 Electron ZIP. The test verifies the archive checksum. An Electron launch failure leaves native restart unverified.
+- The native test first resumes the original fixed-role Demo at approval and pause boundaries. It then creates a separate LED Blinker project with **Design, verify, review, document**, restarts at the Manager's review approval and checks that the simulated grade and earlier steps are preserved. A successful run also checks the new project's documentation and report.
 - Packaging creates `release\Rynitive Studio 0.4.0\Rynitive Studio.exe` with its runtime. Move any existing output directory first. Check the pinned dependencies and bundled license files. For reproducibility, use the lockfile and avoid substituting a global Codex binary.
 
 ## Design limits
