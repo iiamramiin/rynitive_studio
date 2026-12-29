@@ -6,17 +6,19 @@ import { Icon } from './graph'
 import { Steps } from './steps'
 export function Settings({
   project,
+  startOnSteps = false,
   close,
   save,
   importFile,
 }: {
   project: Project
+  startOnSteps?: boolean
   close: () => void
   save: (c: Config) => Promise<boolean>
   importFile: () => Promise<string | undefined>
 }) {
   const [c, change] = useState(project.config),
-    [page, choose] = useState('project'),
+    [page, choose] = useState(startOnSteps ? 'workflow' : 'project'),
     [error, warn] = useState('')
   const set = (next: Config) => {
     change(next)

@@ -45,7 +45,7 @@ import {
   edges,
 } from '../src/domain.ts'
 import { Graph, Icon, clock, kindOf } from './graph'
-import { editableSteps, jobs, stepsOf, tidy } from '../src/plan.ts'
+import { compile, editableSteps, inheritedAssignments, jobs, stepsOf, tidy } from '../src/plan.ts'
 import { Settings } from './settings'
 import '@xyflow/react/dist/style.css'
 import './style.css'
@@ -116,6 +116,17 @@ function App() {
   const task = r?.config.task ?? taskFor(config)
   const custom = p.config.verification === 'custom'
   const nextMode = mode === 'pilot' && (!p.config.verification || custom) ? 'demo' : mode
+  const inherited = inheritedAssignments(p.config)
+  const start = async () => {
+    show('')
+    if (nextMode === 'live' && !sess.allowed) {
+      alert('Continue with ChatGPT before launching a live workflow.')
+      return
+    }
+    inspectAgent()
+    auto(true)
+    await call({ op: 'start', project, mode: nextMode })
+  }
   const lastGrade = events.findLast((e) => e.type === 'grade')
   const live = r?.mode === 'live',
     watching = !!r && s.active === r.id
@@ -399,15 +410,7 @@ function App() {
           <button
             className="primary"
             disabled={!!s.active || sess.connecting || (custom && nextMode !== 'live')}
-            onClick={async () => {
-              if (mode === 'live' && !sess.allowed) {
-                alert('Continue with ChatGPT before launching a live workflow.')
-                return
-              }
-              inspectAgent()
-              auto(true)
-              await call({ op: 'start', project, mode: nextMode })
-            }}
+            onClick={() => (nextMode === 'live' && inherited ? show('assignments') : void start())}
           >
             <Play fill="currentColor" />
             {custom && nextMode !== 'live' ? 'Select Live' : 'Run ' + nextMode}
@@ -492,10 +495,16 @@ function App() {
       {r?.status === 'failed' && (
         <div className="alert">
           {recent?.text}
-          {live && (
-            <button onClick={() => call({ op: 'usage' })}>
-              Usage settings <ExternalLink />
+          {recent?.text.startsWith('Review requested changes') ? (
+            <button disabled={!!s.active} onClick={() => show('steps')}>
+              Review workflow
             </button>
+          ) : (
+            live && (
+              <button onClick={() => call({ op: 'usage' })}>
+                Usage settings <ExternalLink />
+              </button>
+            )
           )}
         </div>
       )}
@@ -769,9 +778,48 @@ function App() {
           ChatGPT usage <ExternalLink />
         </button>
       </footer>
-      {modal === 'config' && (
+      {modal === 'assignments' && inherited && (
+        <div className="cover">
+          <section className="modal short" role="dialog" aria-label="Check assignments">
+            <header>
+              <h2>Check assignments</h2>
+              <button aria-label="Cancel run" onClick={() => show('')}>
+                <X />
+              </button>
+            </header>
+            <p>
+              This project uses the original workflow. <b>{label(p.config, inherited.review)}</b> reviews the
+              design before <b>{label(p.config, inherited.bench)}</b> writes the testbench. Renaming agents
+              leaves their assignments unchanged.
+            </p>
+            {inherited.proposed && (
+              <p>
+                <b>Verify before review</b>
+                <br />
+                {compile(inherited.proposed)
+                  .map((step) =>
+                    step.job === 'check' ? 'RTLGym' : label(p.config, step.agent) + ' · ' + jobs[step.job],
+                  )
+                  .join(' → ')}
+              </p>
+            )}
+            <p>Check the steps before saving. Your agents, prompts and models stay with the project.</p>
+            <footer>
+              <button onClick={() => show('')}>Cancel</button>
+              <button disabled={!!s.active || sess.connecting} onClick={start}>
+                Run current order
+              </button>
+              <button className="primary" onClick={() => show(inherited.proposed ? 'delivery' : 'steps')}>
+                {inherited.proposed ? 'Review new order' : 'Edit steps'}
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
+      {['config', 'delivery', 'steps'].includes(modal) && (
         <Settings
-          project={p}
+          project={modal === 'delivery' && inherited?.proposed ? { ...p, config: inherited.proposed } : p}
+          startOnSteps={modal !== 'config'}
           close={() => show('')}
           save={async (config) => {
             const result = await call({ op: 'save', project, config })

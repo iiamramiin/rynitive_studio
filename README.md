@@ -56,7 +56,7 @@ For the usual flow, open **Start from a template** and choose **Design, verify, 
 
 Manager → RTL Designer → DV Engineer → RTLGym → Manager review → Documenter
 
-The other template reviews the design before the testbench is written. A template replaces the team and steps in the dialog and keeps the models you chose. Nothing changes until you click **Save workflow**.
+The standard templates replace the team and steps in the dialog and carry over the models chosen for each responsibility. One template reviews the design before the testbench is written. To keep four existing agents, select **Design, verify, review, document · use my agents in list order**. The first agent plans and reviews, the second designs, the third writes the testbench and the fourth documents. Check each assignment and adjust it as needed. Nothing changes until you click **Save workflow**.
 
 1. Pick a responsibility and an agent for each step. Use the arrows to change the order, **Add step** for more work and **Add agent** for another person on the team.
 2. The line above the list shows the resulting order. If a plan cannot run, it explains the problem instead, and **Save workflow** refuses it.
@@ -69,7 +69,7 @@ The other template reviews the design before the testbench is written. A templat
 
 - **A failed RTLGym check** goes to the agent whose file is wrong. A weak or broken testbench goes to the testbench step. Everything else goes to the RTL design step.
 - **A review that says REVISE** goes to the work it names with `RTL defect:`, `Testbench defect:` or `Document defect:`. Without a label it goes to the design. **Send corrections to** fixes the target instead.
-- **A review that asks for test results too early** costs no correction. Studio adds a **review-note** and passes the request to whoever tests next.
+- **A review that only asks for pending verification** costs no correction. Studio records a **review-note** for the upcoming test of that work. A defect in a testbench already supplied to the reviewer still goes back for correction, even if another test is scheduled later.
 - **A review after a passed check** cannot undo the result of Popcount16 or LED Blinker, because those are checked against an independent reference. Studio records the disagreement. Custom tasks have no reference, so a later review can still send their work back.
 
 After a correction, only the steps that depend on it run again. A project that still uses the old fixed roles repeats every later step, as before. Both kinds of correction share the **Correction retries** limit.
@@ -77,6 +77,8 @@ After a correction, only the steps that depend on it run again. A project that s
 ### Existing projects
 
 Older projects open unchanged and run in the same order as before. The dialog shows their four fixed roles as steps. Studio stores explicit steps when you first change a step, add or remove an agent, or apply a template. If you renamed the old roles, check the responsibilities first. For example, an agent called Documenter in the old Tester role still writes the testbench until you change it.
+
+Before a new Live run of an older custom or LED project, **Check assignments** shows who reviews the design and who writes the testbench. Choose **Review new order** to preview verification before review with four agents, or **Edit steps** for a larger team. Save the workflow and start a new run. **Run current order** keeps the old sequence and proceeds to the usual authorization checks. A failed review also has a **Review workflow** shortcut. Changing the project leaves earlier runs intact.
 
 An older 0.4.0 package still opens these projects, but shows its own default team and skips runs that used steps. Its edits to the team have no effect in the updated app.
 

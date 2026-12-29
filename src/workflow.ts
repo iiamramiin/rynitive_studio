@@ -19,6 +19,7 @@ import {
   jobs,
   lastReply,
   namedTarget,
+  pendingVerification,
   recipient,
   replyStep,
   revisionTarget,
@@ -86,13 +87,15 @@ export function verdictOf(text: string): Verdict | undefined {
 // An early review sees design text before anyone can submit a testbench. Keep
 // concrete design corrections (including mixed reviews) with the RTL design step.
 function asksForTesting(review: string) {
+  const waiting =
+    /\b(?:(?:missing|pending|awaiting|without) verification|verification (?:is )?(?:still )?(?:pending|missing|outstanding|incomplete))\b/i
   const body = review.replace(/[*_`#]/g, ' ').replace(/[ \t]+/g, ' ')
   const evidence =
     /\b(?:tb (?:project top|led blinker)|test ?bench(?:es)?|(?:verification|execution|simulation|test|rtlgym|tool)[ -](?:results?|evidence|logs?|reports?|checks?|coverage)|recorded (?:rtlgym|results?|evidence)|simulation output)\b/i
   const demand =
     /\b(?:no|neither|missing|absent|without|lack\w*|not (?:yet )?(?:provided|supplied|recorded|run)|need\w*|requir\w*|must|provide|submit|attach|await\w*|pending|before|cannot|hasn't|wasn't|supply|include)\b/i
   const sentences = body.split(/[.!?\n]/)
-  const pending = (s: string) => evidence.test(s) && demand.test(s)
+  const pending = (s: string) => waiting.test(s) || (evidence.test(s) && demand.test(s))
   if (sentences.some((s) => /\b(?:rtl|design) defect\s*:\s*\S/i.test(s) && !pending(s))) return false
   return sentences.some(pending)
 }
@@ -137,21 +140,21 @@ function owed(r: Run, steps: Stage[], stage: Step) {
   const previous = lastReply(r, stage)
   if (!previous || !r.round) return
   const note = r.events.findLast((e) => e.type === 'revision')
-  if (note && note.seq > previous.seq) {
+  const last = r.events.findLast((e) => e.type === 'reply' || e.type === 'grade')
+  // A previous retry may have a note for a different target. Only trust
+  // the note if it was written after the latest verdict.
+  if (note && note.seq > (last?.seq ?? previous.seq)) {
     if (note.stepId ? note.stepId !== stage.id : note.agent !== stage.agent) return
     return { previous, feedback: r.events[(note.refs?.[0] ?? 0) - 1] as Entry | undefined }
   }
   // Studio closed after saving the verdict and before the note about it.
-  const last = r.events.findLast((e) => e.type === 'reply' || e.type === 'grade')
   if (!last || last.seq <= previous.seq || steps[r.step] !== stage) return
   const judge = last.type === 'grade' ? 'rtlgym' : replyStep(r, last)?.id
   const back = steps.findIndex((s) => s.id === judge) > r.step
   if (back && (last.grade?.verdict === 'failed' || last.type === 'reply')) return { previous, feedback: last }
 }
 function reviewInstructions(c: Config, steps: Stage[], stage: Step, graded: boolean) {
-  const next = steps
-    .slice(steps.indexOf(stage) + 1)
-    .find((s) => s.job === 'verification' || s.job === 'check')
+  const next = pendingVerification(steps, stage)
   const target = stage.revise && steps.find((s) => s.id === stage.revise)
   const labels = [...new Set(upstream(steps, stage).flatMap((s) => defects[s.job] ?? []))]
   return (
@@ -161,7 +164,8 @@ function reviewInstructions(c: Config, steps: Stage[], stage: Step, graded: bool
       : next
         ? 'You review the work before ' +
           (next.job === 'check' ? 'RTLGym runs' : 'the testbench is written') +
-          '. Inspect only the supplied work. Never request or require a testbench, coverage, simulation logs or verification results at this stage. '
+          '. Inspect only the supplied work. Never request or require a testbench, coverage, simulation logs or verification results at this stage. ' +
+          'If verification is the only outstanding work, use PASS for this inspection and write "Verification pending" on the next line. '
         : 'No verification step follows. Inspect only the supplied work and never request simulation results. ') +
     'Use REVISE only for a specific defect in the supplied work. ' +
     (target
@@ -502,7 +506,7 @@ export class Workflow {
       return { ...success, grade }
     // A demand for test results before testing goes to whoever tests. The owner's own
     // choice and a defect named in other finished work always count as a correction.
-    const later = steps.slice(step + 1).find((s) => s.job === 'verification' || s.job === 'check')
+    const later = pendingVerification(steps, review)
     const named = namedTarget(steps, review, reviewText)
     if (later && !owner && (!named || named.job === 'design') && asksForTesting(reviewText))
       return { ...success, testing: later.agent }

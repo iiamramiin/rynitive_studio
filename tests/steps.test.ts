@@ -355,6 +355,108 @@ test('an early review cannot demand results that do not exist yet, whatever the 
   assert.match(review.text, /before the testbench is written/)
   assert.match(review.text, /Never request or require a testbench/)
 })
+test('a review waiting only for verification advances to the actual testbench with no retries', async (t) => {
+  for (const reason of [
+    'Missing verification. No concrete RTL failure has been established.',
+    'Verification pending: run the directed vectors and attach the waveform.',
+    'Result #12 supplies the RTL but no `tb_project_top` or recorded RTLGym evidence.',
+  ]) {
+    const c = defaults('Early review')
+    c.verification = 'led_blinker'
+    c.retries = 0
+    c.agents[2].name = 'Analyst'
+    c.agents[3].name = 'Author'
+    const { db, p } = setup(t, c)
+    const demo = new Demo(0)
+    const w = new Workflow(db, {
+      live: demo,
+      demo: {
+        async execute(q) {
+          return q.step === 'reviewer' ? 'REVISE\n' + reason : demo.execute(q)
+        },
+      },
+    })
+    const r = w.start(p, 'demo')
+    await finish(w)
+    assert.equal(r.status, 'completed', reason)
+    assert.equal(r.round, 0)
+    assert.equal(r.events.filter((e) => e.type === 'grade').length, 1)
+    assert.equal(r.events.find((e) => e.type === 'review-note')?.to, 'tester')
+    const handoff = r.events.find((e) => e.type === 'handoff' && e.stepId === 'tester')!
+    assert(handoff.text.includes(reason))
+  }
+})
+test('a second verification step cannot steal corrections from an existing testbench', async (t) => {
+  const c = configured()
+  c.verification = undefined
+  c.steps![3].after = ['exercise']
+  c.steps![3].revise = 'exercise'
+  c.steps![4].job = 'verification'
+  const { db, p } = setup(t, c)
+  const demo = new Demo(0)
+  const w = new Workflow(db, {
+    live: demo,
+    demo: {
+      async execute(q) {
+        if (q.step === 'signoff' && !q.run.round)
+          return 'REVISE\nThe testbench must exercise reset. It only checks normal operation.'
+        return demo.execute(q)
+      },
+    },
+  })
+  const r = w.start(p, 'demo')
+  await finish(w)
+  assert.equal(r.status, 'completed')
+  assert.equal(r.round, 1)
+  assert.equal(r.events.find((e) => e.type === 'revision')?.stepId, 'exercise')
+  assert(!r.events.some((e) => e.type === 'review-note'))
+  assert(
+    !r.events
+      .find((e) => e.type === 'handoff' && e.stepId === 'signoff')!
+      .text.includes('before the testbench is written'),
+  )
+})
+test('after a second verdict, an older revision for another step cannot hide the new feedback', async (t) => {
+  const c = configured()
+  c.verification = undefined
+  c.retries = 2
+  c.steps![3].after = ['exercise']
+  const { db, p, records } = setup(t, c)
+  const demo = new Demo(0)
+  const adapters = {
+    live: demo,
+    demo: {
+      async execute(q: Parameters<Adapter['execute']>[0]) {
+        if (q.step === 'signoff')
+          return ['REVISE\nTestbench defect: exercise reset.', 'REVISE\nRTL defect: invert enable.', 'PASS'][
+            q.run.round
+          ]
+        return demo.execute(q)
+      },
+    },
+  }
+  const w = new Workflow(db, adapters)
+  const r = w.start(p, 'demo')
+  await finish(w)
+  const verdict = r.events.findLast((e) => e.type === 'reply' && e.text.startsWith('REVISE'))!
+  const file = db.file(r, '.jsonl')
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').split('\n').slice(0, verdict.seq).join('\n') + '\n')
+  const fresh = new Store(records)
+  const resume = new Workflow(fresh, adapters)
+  const restored = fresh.runs[0]
+  resume.resume(restored)
+  await finish(resume)
+  assert.equal(restored.status, 'completed')
+  const fix = restored.events.find((e) => e.type === 'handoff' && e.seq > verdict.seq)!
+  assert.equal(fix.stepId, 'build')
+  assert.deepEqual(fix.refs, [
+    r.events.find((e) => e.stepId === 'brief' && e.type === 'reply')!.seq,
+    r.events.find((e) => e.stepId === 'build' && e.type === 'reply')!.seq,
+    verdict.seq,
+  ])
+  assert.deepEqual(fix.refs, r.events.find((e) => e.type === 'handoff' && e.seq > verdict.seq)!.refs)
+  assert(fix.text.includes(verdict.text))
+})
 test('a correction keeps its feedback when Studio closes right after the verdict is saved', async (t) => {
   const { r, db, records } = await live(t, delivery('custom'), team(['REVISE\nTestbench defect: weak.']))
   const file = db.file(r, '.jsonl')
@@ -399,6 +501,48 @@ test('a plan that waits for RTLGym still works when RTLGym is switched off or on
       const plan = settings.parse(applyPreset({ ...defaults('x'), verification }, key))
       assert.equal(new Set(order(plan)).size, plan.steps!.length + (verification ? 1 : 0))
     }
+})
+test('verify-first migration keeps the existing agents, prompts, models and project history', async (t) => {
+  const c = defaults('Saved team')
+  c.verification = 'led_blinker'
+  const names = ['Lead', 'Builder', 'Validation', 'Writer']
+  c.agents.forEach((a, i) => {
+    a.name = names[i]
+    a.prompt = 'Original instruction ' + i
+    a.model = 'gpt-test-' + i
+  })
+  const before = structuredClone(c)
+  const revised = applyPreset(c, 'delivery', true)
+  assert.deepEqual(c, before)
+  assert.deepEqual(
+    revised.agents,
+    c.agents.map((a) => ({ ...a, after: [] })),
+  )
+  assert.equal(revised.task, c.task)
+  const { db, p, records, read } = setup(t, c)
+  const demo = new Demo(0)
+  const w = new Workflow(db, { demo, live: demo })
+  const old = w.start(p, 'demo')
+  await finish(w)
+  db.save({ ...p, config: revised })
+  const fresh = new Store(records)
+  assert.equal(fresh.runs.find((r) => r.id === old.id)!.config.steps, undefined)
+  const current = fresh.projects[0]
+  assert.deepEqual(
+    compile(current.config).map((s) => s.agent),
+    ['manager', 'implementer', 'reviewer', 'rtlgym', 'manager', 'tester'],
+  )
+  assert.equal(modelFor(current.config, 'verification'), 'gpt-test-2')
+  assert.equal(modelFor(current.config, 'documentation'), 'gpt-test-3')
+  const next = new Workflow(fresh, { demo, live: demo })
+  const r = next.start(current, 'demo')
+  await finish(next)
+  assert.equal(r.status, 'completed')
+  const check = r.events.find((e) => e.grade)!
+  const review = r.events.find((e) => e.type === 'handoff' && e.stepId === 'review')!
+  assert(check.seq < review.seq && review.refs?.includes(check.seq))
+  assert.match(read('documentation.md'), /Scripted example document/)
+  assert.throws(() => applyPreset(addAgent(c), 'delivery', true))
 })
 test('editing keeps plans valid and carries chosen models into a template', () => {
   const old = defaults('Edit')

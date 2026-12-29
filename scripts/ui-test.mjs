@@ -703,6 +703,28 @@ try {
   await button('Save workflow').click()
   await button('Select Live').waitFor()
   assert.equal(await button('Pilot').count(), 0)
+  // An inherited review-first project shows who will actually write the
+  // testbench before any Live authorization. Dismissing the draft changes nothing.
+  const prior = await state()
+  await button('Live').click()
+  await button('Run live').click()
+  const assignments = page.getByRole('dialog', { name: 'Check assignments' })
+  await assignments.waitFor({ timeout: 3000 })
+  assert.match(
+    await assignments.innerText(),
+    /Reviewer reviews the design before Tester writes the testbench/,
+  )
+  await button('Review new order').click()
+  const preview = settings.getByRole('status', { name: 'Execution order' })
+  assert.match(
+    await preview.innerText(),
+    /Reviewer Verification \/ testbench → RTLGym → Manager Review → Tester Documentation/,
+  )
+  await button('Close settings').click()
+  assert.deepEqual((await state()).projects, prior.projects)
+  assert.deepEqual((await state()).runs, prior.runs)
+  await button('Demo').click()
+  console.log('PASS · legacy assignment check, verify-first draft and cancel without dispatch')
   assert.equal(
     (await state()).projects.find((p) => p.folder === fs.realpathSync.native(blinkerFolder)).config
       .verification,

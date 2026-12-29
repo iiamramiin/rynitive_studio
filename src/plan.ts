@@ -179,6 +179,20 @@ export const defects: Partial<Record<Job, string>> = {
 export function upstream(steps: Stage[], step: Stage) {
   return steps.filter((s): s is Step => s.job !== 'check' && depends(steps, step, s.id))
 }
+// Only defer a request to the first test of this work. A second test later
+// in the list does not invalidate a testbench already supplied to this review.
+export function pendingVerification(steps: Stage[], review: Step) {
+  const inputs = upstream(steps, review)
+  if (inputs.some((s) => s.job === 'verification') || depends(steps, review, 'rtlgym')) return
+  const designs = inputs.filter((s) => s.job === 'design')
+  return steps
+    .slice(steps.indexOf(review) + 1)
+    .find(
+      (s) =>
+        (s.job === 'verification' || s.job === 'check') &&
+        (depends(steps, s, review.id) || designs.some((d) => depends(steps, s, d.id))),
+    )
+}
 // The nearest earlier step with the responsibility that the review names.
 export function namedTarget(steps: Stage[], review: Step, text: string) {
   const work = upstream(steps, review)
@@ -371,18 +385,37 @@ export const presets: Record<string, { name: string; about: string; team: Member
       ],
     },
   }
-// Replace the team and its steps. A model chosen for a responsibility carries over.
-export function applyPreset(c: Config, key: string): Config {
+// A template normally supplies its own agents. Reusing the team is an explicit
+// choice in the editor. Assign by the displayed order without guessing from names.
+export function applyPreset(c: Config, key: string, reuseTeam = false): Config {
   const preset = presets[key]
+  if (reuseTeam && c.agents.length !== preset.team.length)
+    throw Error('The template needs ' + preset.team.length + ' agents to reuse the team.')
   const before = editableSteps(c)
-  const agents = preset.team.map(({ jobs: duties, ...a }) => {
+  const agents = preset.team.map(({ jobs: duties, ...a }, i) => {
+    if (reuseTeam) return { ...c.agents[i], after: [] }
     const owner = before.find((s) => duties.includes(s.job))?.agent
     const model = c.agents.find((x) => x.id === owner)?.model
     return { ...a, ...(model ? { model } : {}), after: [] }
   })
   const steps: Step[] = []
-  for (const [job, agent] of preset.flow) steps.push({ id: newId(steps, job), agent, job, after: [] })
+  for (const [job, member] of preset.flow) {
+    const agent = agents[preset.team.findIndex((a) => a.id === member)].id
+    steps.push({ id: newId(steps, job), agent, job, after: [] })
+  }
   return { ...c, agents, steps: chain(steps, c.verification) }
+}
+
+// Only inherited paired workflows have an implicit review before the bench.
+// Keep the choice local to a new run. Never change the stored team on load.
+export function inheritedAssignments(c: Config) {
+  if (c.steps || !withBench(c.verification)) return
+  const steps = editableSteps(c)
+  return {
+    review: steps.find((s) => s.job === 'review')!.agent,
+    bench: steps.find((s) => s.job === 'verification')!.agent,
+    proposed: c.agents.length === presets.delivery.team.length ? applyPreset(c, 'delivery', true) : undefined,
+  }
 }
 
 // Changing the verification mode moves RTLGym. A simple chain follows it.

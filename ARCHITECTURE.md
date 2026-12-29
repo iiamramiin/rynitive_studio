@@ -64,7 +64,9 @@ The controller applies the following rules when grading, routing and restoring r
 
 **Corrections.** RTLGym decides between the design and testbench steps through the recorded `repair` field. A review uses its fixed target if set, then the defect label in its text, then the nearest design step before it. Only earlier steps can be targets. The run returns to the target and repeats its dependents. Independent finished steps keep their results. The correction prompt contains the previous deliverable and the feedback. If the app closes between the verdict and its revision event, the feedback is recovered from the verdict.
 
-**Early requests.** A review that runs before any check is told not to ask for test results. If it does so anyway, a later testbench or check step receives a `review-note` and no correction is charged. A named defect in finished work or the owner's own REVISE always counts as a correction.
+**Assignments before Live.** For a legacy workflow that requires both design and testbench, `inheritedAssignments` identifies the actual reviewer and testbench owner. The renderer shows those assignments before a new Live start. A four-agent team can preview the delivery template with its own agents in list order. Reusing the team preserves each agent's ID, name, instructions and model. Only saving the draft changes the project. Resuming a run always uses its journaled plan.
+
+**Early requests.** The review prompt and the correction decision both use `pendingVerification` to find a test of the reviewed work. An early request for verification alone creates a `review-note` without consuming a correction. Once the reviewer has received a testbench, another verification step further down the list cannot divert the correction. During recovery a revision note must follow the latest verdict. If the process stopped before writing that note, the saved verdict supplies the feedback even if a previous correction targeted a different step.
 
 **Messages.** With explicit steps, each reply goes to the agent of the next dependent step, and a failed grade goes to the agent who must correct it.
 

@@ -4,7 +4,7 @@
 
 These results cover the current source changes. They do not certify an existing portable build. A green check applies only to the test named in that row.
 
-On December 29, 2026, all 114 tests ran and passed on Windows x64 with Node.js 24.24.0. The build, offline protocol check and all 12 Chrome UI groups passed, including the Windows terminal checks. Two filesystem checks simulated link metadata because the test environment denied hard-link and junction creation.
+On December 29, 2026, all 119 tests ran and passed on Windows x64 with Node.js 24.24.0. The build, offline protocol check and all 13 Chrome UI groups passed, including the Windows terminal checks. Two filesystem checks simulated link metadata because the test environment denied hard-link and junction creation.
 
 **Status key** · ✅ Checked · 🟡 Partial or awaiting verification · ⛔ Blocked · ⏳ Planned
 
@@ -12,10 +12,12 @@ On December 29, 2026, all 114 tests ran and passed on Windows x64 with Node.js 2
 
 | Capability | Status | Scope |
 | --- | --- | --- |
+| Source launcher | 🟡 Partial | A Windows test with a temporary package folder confirmed that the launcher attempts the current build and stops if it fails. Opening the native window remains unverified. |
 | [New projects](README.md#create-led-blinker-with-agents) | ✅ Checked | Chrome exercised the folder picker with a simulated dialog, saved workflow settings and displayed the selected task. |
 | [Verification and Example Projects](README.md#choose-a-task-and-verification-mode) | ✅ Checked | Chrome covered both verification modes, both examples, restoring the original task and reopening saved settings. |
 | [Free roles and steps](README.md#assign-the-work) | 🟡 Partial | Tests and Chrome covered templates, ordering, dependencies, validation, restart and one agent planning and reviewing. A saved plan can exceed the 96,000-character handoff limit as upstream replies accumulate. |
-| [Corrections to the responsible agent](README.md#who-corrects-a-problem) | 🟡 Partial | Scripted agents on Linux received design and testbench failures from Icarus, Verilator, Yosys and cocotb. In a text workflow with two verification steps, Studio can forward a defect in the first testbench to the later step despite a fixed correction target. |
+| [Corrections to the responsible agent](README.md#who-corrects-a-problem) | 🟡 Partial | Windows tests covered premature verification requests, actual RTL defects and a fixed testbench target with a second tester. Docker and Live behavior still need verification. |
+| [Assignment check](README.md#existing-projects) | ✅ Checked | Chrome previewed a new order and cancelled it without dispatch. A Demo test saved and reopened a four-agent team with its original models, then ran verification before review and saved documentation. |
 | Saved project compatibility | ✅ Checked | Projects without steps kept their order, routing and saved form. The released 0.4.0 loader opened a project with steps, kept its settings and skipped its runs. |
 | [Individual agent models](README.md#plus-only-live-use) | ✅ Checked | Chrome covered saving and resetting overrides. An offline test server checked new and resumed threads, specialists and the Manager's summary. Live model access remains unverified. |
 | Spelling suggestions | 🟡 Partial | A simulated Electron menu tested replacement and missing suggestions. The installed Windows dictionary still needs a native check. |
@@ -34,7 +36,7 @@ On December 29, 2026, all 114 tests ran and passed on Windows x64 with Node.js 2
 
 | Capability | Status | Scope |
 | --- | --- | --- |
-| Pause, approval and resume | 🟡 Partial | Automated process restarts preserved pending approvals. If two corrections target different steps and Studio closes immediately after the second REVISE, the resumed prompt can omit the latest feedback. |
+| Pause, approval and resume | ✅ Checked | Automated process restarts preserved pending approvals. A replay stopped at a second REVISE for a different step restored the same inputs and feedback as the uninterrupted Demo. |
 | Saved history | ✅ Checked | Chrome reopened saved runs with an isolated profile and a simulated desktop shell. |
 | Damaged run files | ✅ Checked | Tests preserved a damaged journal, displayed a notice and loaded the other runs. |
 | Unclear review verdict | ✅ Checked | Tests covered formatted verdicts and the owner's explicit PASS or REVISE decision. |

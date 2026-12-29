@@ -55,11 +55,17 @@ export function Steps({ config: c, change }: { config: Config; change: (c: Confi
           value=""
           onChange={(e) => {
             if (!e.target.value) return
-            change(applyPreset(c, e.target.value))
+            const reuse = e.target.value === 'delivery-team'
+            change(applyPreset(c, reuse ? 'delivery' : e.target.value, reuse))
             setLinear(true)
           }}
         >
           <option value="">Keep my team</option>
+          {c.agents.length === presets.delivery.team.length && (
+            <option value="delivery-team">
+              Design, verify, review, document · use my agents in list order
+            </option>
+          )}
           {Object.entries(presets).map(([key, preset]) => (
             <option key={key} value={key}>
               {preset.name} ({preset.about})
