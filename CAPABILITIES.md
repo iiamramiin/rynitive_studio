@@ -14,15 +14,15 @@ On December 29, 2026, all 114 tests ran and passed on Windows x64 with Node.js 2
 | --- | --- | --- |
 | [New projects](README.md#create-led-blinker-with-agents) | ✅ Checked | Chrome exercised the folder picker with a simulated dialog, saved workflow settings and displayed the selected task. |
 | [Verification and Example Projects](README.md#choose-a-task-and-verification-mode) | ✅ Checked | Chrome covered both verification modes, both examples, restoring the original task and reopening saved settings. |
-| [Free roles and steps](README.md#assign-the-work) | ✅ Checked | Tests and Chrome covered assigning responsibilities, templates, order, hand-set dependencies, invalid plans and a restart. One agent planned and reviewed in the same run. |
-| [Corrections to the responsible agent](README.md#who-corrects-a-problem) | 🟡 Partial | A Linux run with real Icarus, Verilator, Yosys and cocotb sent broken designs to the designer and weak or broken testbenches to the verification engineer. Agents were scripted. Repeat it with the Docker worker and Live agents. |
+| [Free roles and steps](README.md#assign-the-work) | 🟡 Partial | Tests and Chrome covered templates, ordering, dependencies, validation, restart and one agent planning and reviewing. A saved plan can exceed the 96,000-character handoff limit as upstream replies accumulate. |
+| [Corrections to the responsible agent](README.md#who-corrects-a-problem) | 🟡 Partial | Scripted agents on Linux received design and testbench failures from Icarus, Verilator, Yosys and cocotb. In a text workflow with two verification steps, Studio can forward a defect in the first testbench to the later step despite a fixed correction target. |
 | Saved project compatibility | ✅ Checked | Projects without steps kept their order, routing and saved form. The released 0.4.0 loader opened a project with steps, kept its settings and skipped its runs. |
 | [Individual agent models](README.md#plus-only-live-use) | ✅ Checked | Chrome covered saving and resetting overrides. An offline test server checked new and resumed threads, specialists and the Manager's summary. Live model access remains unverified. |
 | Spelling suggestions | 🟡 Partial | A simulated Electron menu tested replacement and missing suggestions. The installed Windows dictionary still needs a native check. |
 | Demo and agent coordination | ✅ Checked | Scripted agents passed replies in dependency order. Demo grades are simulated. |
-| Graph, timeline and reports | ✅ Checked | Chrome exercised route selection, the Inspector, the event log, saved reports and project isolation. |
+| Graph, timeline and reports | 🟡 Partial | Chrome covered route selection, the Inspector, saved reports and project isolation. Inclusion of plain text from Other work in `report.md` can depend on the agent's name or role description. Use Documentation for a dedicated document. |
 | [Project files](README.md#project-files-and-terminal) | ✅ Checked | The editor and Explorer opened sources. Chrome covered manual copy, rejection, approval and opening the saved pair. |
-| [Automatic saves](README.md#automatic-saves) | ✅ Checked | Temporary projects covered early RTL and bench saves, corrections, documentation, existing files, manual edits, blocked exports and reports. Chrome exercised Explorer refresh with an unsaved draft. |
+| [Automatic saves](README.md#automatic-saves) | 🟡 Partial | Tests covered corrections, manual edits and Explorer refresh. On Windows, a module quoted by Other work with different capitalization can replace the generated design or testbench, including its `.generated.sv` copy. Check the file against the recorded submission before using it. |
 | [Column editing](README.md#column-editing) | ✅ Checked | Chrome covered Alt+drag, reverse drag, aligned typing, rectangular replacement, paste, undo and redo. |
 | [Read-only PowerShell](README.md#read-only-powershell) | ✅ Checked | Windows PowerShell processed saved project data through the restricted command path. Tests covered stale reviews and rejected commands. |
 | [Interactive PowerShell](README.md#interactive-powershell) | 🟡 Partial | Chrome exercised input, resizing, tab switching and closing with a simulated desktop shell. The packaged session still needs a native check. |
@@ -34,7 +34,7 @@ On December 29, 2026, all 114 tests ran and passed on Windows x64 with Node.js 2
 
 | Capability | Status | Scope |
 | --- | --- | --- |
-| Pause, approval and resume | ✅ Checked | Automated process restarts preserved the pending step and previously accepted replies. |
+| Pause, approval and resume | 🟡 Partial | Automated process restarts preserved pending approvals. If two corrections target different steps and Studio closes immediately after the second REVISE, the resumed prompt can omit the latest feedback. |
 | Saved history | ✅ Checked | Chrome reopened saved runs with an isolated profile and a simulated desktop shell. |
 | Damaged run files | ✅ Checked | Tests preserved a damaged journal, displayed a notice and loaded the other runs. |
 | Unclear review verdict | ✅ Checked | Tests covered formatted verdicts and the owner's explicit PASS or REVISE decision. |
