@@ -3,10 +3,8 @@ setlocal EnableExtensions DisableDelayedExpansion
 title Rynitive Studio
 cd /d "%~dp0" || exit /b 1
 set "app=release\Rynitive Studio 0.4.0"
-if exist "%app%\" goto launch
-
-echo Rynitive Studio - first-time setup for Windows x64
-echo Keep this window open while the app downloads and builds.
+echo Rynitive Studio - Windows x64
+echo Keep this window open while Studio builds.
 echo.
 echo [1/3] Checking Node.js...
 node.exe -e "const [major,minor]=process.versions.node.split('.').map(Number); process.exit(process.arch==='x64' && major===24 && minor>=16 ? 0 : 1)" >nul 2>&1
@@ -39,12 +37,29 @@ set "PATH=%CD%\.check\%runtime%;%PATH%"
 node.exe --version || goto failed
 
 :dependencies
+rem An existing portable app can predate the current workflow and journal format.
+if exist "%app%\" if exist "node_modules\.bin\tsc.cmd" if exist "node_modules\esbuild\package.json" goto source
 echo [2/3] Installing the versions in package-lock.json...
 call npm.cmd ci --include=dev --include=optional --ignore-scripts --no-audit --no-fund
 if errorlevel 1 goto failed
+if exist "%app%\" goto source
 echo [3/3] Building Rynitive Studio and downloading Electron...
 call npm.cmd run package:win
 if errorlevel 1 goto failed
+goto launch
+
+:source
+echo Building current source. Existing portable builds stay unchanged.
+call npm.cmd run build
+if errorlevel 1 goto failed
+if not exist "node_modules\electron\dist\electron.exe" (
+    node.exe "node_modules\electron\install.js"
+    if errorlevel 1 goto failed
+)
+if not exist "node_modules\electron\dist\electron.exe" goto failed
+start "" "%CD%\node_modules\electron\dist\electron.exe" "%CD%"
+if errorlevel 1 goto failed
+exit /b 0
 
 :launch
 if not exist "%app%\resources\app\dist\console-host.cjs" goto incomplete

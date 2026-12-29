@@ -6,13 +6,13 @@ Rynitive Studio runs a team of up to eight agents. You decide what each one does
 
 ## Start from this source folder on Windows 11 x64
 
-Close older Studio windows first. The launcher reuses an existing 0.4.0 package. Changes on the source branch require a fresh build. See [development from source](#development-from-source) to test changes without replacing an existing package. Avoid opening newer journals in an older app.
+Close older Studio windows first. Use the launcher in the source folder for current workflow changes. An older portable executable may skip newer journals or run an older assignment order.
 
-1. Double-click `Start-Rynitive-Studio.cmd` in File Explorer. Keep its window open during setup. When the packaged folder already exists the launcher opens it directly. The first build from source needs internet access to nodejs.org, npm and GitHub. It uses a compatible Node.js 24 installation when available. Otherwise it downloads Node.js 24.24.0 x64, verifies its SHA-256 and extracts it under `.check` for this project only.
-2. Setup installs the locked dependencies with `npm ci`, which replaces the generated `node_modules` folder, then builds and opens `release\Rynitive Studio 0.4.0\Rynitive Studio.exe`. There is no install location prompt. On later launches the script reuses the existing build. To rebuild after editing source, close the app and move the existing `release\Rynitive Studio 0.4.0` folder aside first.
+1. Double-click `Start-Rynitive-Studio.cmd` in File Explorer. Keep its window open during setup. The first build needs internet access to nodejs.org, npm and GitHub. The launcher uses a compatible Node.js 24 installation when available. Otherwise it downloads Node.js 24.24.0 x64, verifies its SHA-256 and extracts it under `.check` for this project only.
+2. When there is no package for this version, setup installs the locked dependencies with `npm ci`, which replaces the generated `node_modules` folder, then builds and opens the portable app. When the package already exists, the launcher builds the current source and opens it with local Electron, downloading the runtime if needed. A failed build stops the launcher. The existing portable app stays unchanged.
 3. In **Counter lab**, leave **Demo** selected and click **Run demo**. Click an arrow timestamp or a timeline entry to read the message in **Inspector**. **Event log** includes lifecycle events. **Report** reveals the Markdown file in Explorer. Demo needs no account.
 
-To relocate the application, close it and move the whole `release\Rynitive Studio 0.4.0` folder. Open `Rynitive Studio.exe` at its new location. The launcher in the source folder always looks under `release`. Your settings and run history remain in `%APPDATA%\Rynitive Studio`.
+To relocate a portable build, close it and move the whole `release\Rynitive Studio 0.4.0` folder. Open `Rynitive Studio.exe` at its new location. Your settings and run history remain in `%APPDATA%\Rynitive Studio`.
 
 ## Start from a portable Windows ZIP
 
