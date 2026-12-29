@@ -71,17 +71,33 @@ try {
     ;
     localparam`,
   )
-  const synthesized = await worker.grade(
+  const rejected = await worker.grade(
     svFence(directed),
     limit(),
     'custom',
     svFence(blinkBench.replaceAll('led_blinker', 'project_top')),
   )
+  assert.equal(rejected.verdict, 'failed')
+  assert.equal(rejected.checks.static.status, 'failed')
+  assert.match(rejected.checks.static.detail, /translate_off.*write the full logic instead/i)
+  assert.equal(rejected.checks.synthesis.status, 'skipped')
+  const commented = directed
+    .replace('synthesis translate_off', 'a unique case')
+    .replace('synthesis translate_on', 'end of expression')
+  const synthesized = await worker.grade(
+    svFence(commented),
+    limit(),
+    'custom',
+    svFence(blinkBench.replaceAll('led_blinker', 'project_top')),
+  )
   assert.equal(synthesized.verdict, 'passed', JSON.stringify(synthesized.checks))
-  assert.equal(synthesized.code, directed)
-  assert.equal(synthesized.codeHash, digest(directed))
+  assert.equal(synthesized.code, commented)
+  assert.equal(synthesized.codeHash, digest(commented))
   assert.match(synthesized.checks.synthesis.detail, /\bflops [1-9]\d*\b/)
-  console.log('PASS custom translate_off design retained flops', synthesized.checks.synthesis.detail)
+  console.log(
+    'PASS translate_off rejected and ordinary comments retained flops',
+    synthesized.checks.synthesis.detail,
+  )
   const custom = await worker.grade(
     svFence(blinker.replaceAll('led_blinker', 'project_top')),
     limit(),

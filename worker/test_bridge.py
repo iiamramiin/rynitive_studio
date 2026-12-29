@@ -48,6 +48,48 @@ def result(code, **changes):
 
 
 class BridgeTests(unittest.TestCase):
+    def assert_hint_rejected(self, task, statement, hint):
+        top = task.top if task else "project_top"
+        code = f"module {top}(input logic led_i, output logic led);\n{statement}\nendmodule\n"
+        checked = {k: bridge.check("passed", "fixture") for k in bridge.STAGES}
+        evaluator = Mock(side_effect=led_result)
+        with patch.object(benches, "custom_checks", return_value=checked) as custom, \
+             patch.object(benches, "exercise", return_value=(bridge.check("passed", "fixture"), None)) as run:
+            data = bridge.grade(fence(code), task, "fixture", evaluator, bench.replace(led.top, top))
+        self.assertEqual(data["checks"]["static"]["status"], "failed")
+        self.assertIn(hint, data["checks"]["static"]["detail"])
+        self.assertIn("write the full logic instead", data["checks"]["static"]["detail"].lower())
+        self.assertFalse(data["accepted"])
+        self.assertEqual(data["code"], code)
+        self.assertEqual(data["codeHash"], bridge.digest(code))
+        evaluator.assert_not_called()
+        custom.assert_not_called()
+        run.assert_not_called()
+
+    def test_original_comment_and_attribute_hints_stop_led_and_custom_before_tools(self):
+        for task in (led, None):
+            for hint in ("translate_off", "translate_on", "synthesis off", "synthesis on",
+                         "full_case", "parallel_case"):
+                forms = ["// synthesis " + hint, "/* " + hint + " */"]
+                if hint.endswith("_case"):
+                    forms.append("(* keep = 1, " + hint + " *)")
+                for form in forms:
+                    with self.subTest(top=task and task.id, form=form):
+                        self.assert_hint_rejected(task, form + "\nassign led = led_i;", hint)
+
+    def test_custom_qualifiers_in_code_only(self):
+        for text in ('// a unique case', '/* priority if */', 'wire full_case;',
+                     'localparam NAME = "// translate_off unique if";', '(* note = "full_case" *)'):
+            self.assertIsNone(benches.synthesis_hint(text, bridge.checks.repair_source(text), True))
+        self.assertIsNone(benches.synthesis_hint("unique if (enable)", "unique if (enable)", False))
+        for qualifier in ("unique", "unique0", "priority"):
+            for keyword in ("case", "casez", "casex", "if"):
+                with self.subTest(qualifier=qualifier, keyword=keyword):
+                    body = "led = 1'b1;" if keyword == "if" else "1'b1: led = 1'b1; endcase"
+                    statement = f"always_comb begin led = 1'b0; {qualifier} {keyword} (led_i) {body} end"
+                    self.assert_hint_rejected(None, statement, qualifier + " " + keyword)
+        self.assert_hint_rejected(None, "unique /* split */ if (led_i) led = 1;", "unique if")
+
     def test_build_mismatch_names_the_pin_and_stops_before_docker(self):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder)
@@ -74,15 +116,16 @@ class BridgeTests(unittest.TestCase):
         original = led.ref_path.read_text().replace("assign led = phase >= HALF_PERIOD;", """\
 wire led_i = (phase >= HALF_PERIOD);
     assign led = 1'b0
-    // synthesis translate_off
+    // a unique case
       | led_i
-    // synthesis translate_on
+    // priority if mentioned in a comment
     ;""")
-        self.assertIn("translate_off", original)
+        self.assertIn("// a unique case", original)
         for candidate, top in [(led, led.top), (None, "project_top")]:
             with self.subTest(top=top):
                 code = original.replace(led.top, top)
                 expected = bridge.checks.repair_source(code)
+                self.assertNotIn("//", expected)
                 seen = {}
 
                 def tool(name, value):

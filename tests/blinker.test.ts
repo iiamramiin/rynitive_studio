@@ -11,7 +11,7 @@ import { proposals } from '../src/project.ts'
 import { demoBlinker, digest, validateGrade, type Verifier } from '../src/verification.ts'
 import { LocalWorker, maxWorkerBytes, WorkerIssue } from '../src/worker.ts'
 import { Store, markdown } from '../src/store.ts'
-import { Demo, Workflow } from '../src/workflow.ts'
+import { Demo, Workflow, promptFor } from '../src/workflow.ts'
 
 const rtl = svFence(blinker)
 const tb = svFence(blinkBench)
@@ -62,6 +62,17 @@ test('fresh LED demo tests the pair, corrects a pause bug and offers only the fi
   const run = wf.start(project, 'demo')
   await wait(wf)
   assert.equal(run.status, 'completed')
+  const ledPrompt = run.events.find((e) => e.type === 'handoff' && e.agent === 'implementer')!.text
+  assert.match(
+    ledPrompt,
+    /translate_off.*translate_on.*synthesis off.*synthesis on.*full_case.*parallel_case/,
+  )
+  assert.doesNotMatch(ledPrompt, /unique0/)
+  const customPrompt = promptFor(
+    { ...run, config: { ...run.config, verification: 'custom' } },
+    'implementer',
+  ).prompt
+  assert.match(customPrompt, /unique.*unique0.*priority.*case.*casez.*casex.*if/)
   assert.equal(run.config.task, ledTask)
   assert.equal(project.config.task, 'Original text review only.')
   const results = run.events.filter((e) => e.grade)

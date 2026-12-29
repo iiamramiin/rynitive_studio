@@ -45,8 +45,11 @@ The worker uses a reviewed subset of RTLgym. [Setup and acceptance checks](READM
 | Diagnostic length | ✅ Checked | The bridge retained a 2,000-character compile error. Seven long diagnostics fit the receiver limits. |
 | Corrections | ✅ Checked | Injected grades exercised latch failures, retry limits, Reviewer disagreement and redirection of weak testbenches to the Tester. |
 | LED blinker | 🟡 Partial | A software model exercised the three-test suite's random stimulus. It caught an inversion at clock 4,000 and checked 4,096 consecutive clocks without reset. The Docker simulation and 16-step proof remain pending. |
-| Custom RTL and testbench | 🟡 Partial | Test doubles confirmed that all tools received the same comment-free design. Verify the synthesized flip-flops with Yosys in Docker. Custom tasks have no formal reference. |
+| [Synthesis hints](README.md#write-the-complete-logic) | ✅ Checked | Static tests reject synthesis directives in LED and custom designs. They also reject custom decision qualifiers and allow ordinary comments. |
+| Custom RTL and testbench | 🟡 Partial | The Docker checks require static rejection of `translate_off` and nonzero flip-flops for the normally commented design. Custom tasks have no formal reference. |
 | Compilation, lint, simulation, synthesis and formal comparison | 🟡 Pending | Run the worker acceptance suite to measure Icarus, Verilator, cocotb and Yosys results. |
+
+**Known limitation** · The pinned formal checker can accept an incorrect design with zero synthesized cells. Verification of this case is pending an evaluator update.
 
 ### Expected popcount16 results
 

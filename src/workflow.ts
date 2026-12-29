@@ -145,7 +145,11 @@ export function promptFor(r: Run, step: string) {
             ? 'Use module project_top and testbench tb_project_top. Only simulation and tool checks are available. No formal proof.'
             : 'Use led_blinker and tb_led_blinker. Formal equivalence is bounded to 16 cycles with HALF_PERIOD=4 and reset on cycle 1 only. Never claim unbounded correctness.',
           step === 'implementer'
-            ? 'Return exactly one complete synthesizable module in one systemverilog fence. No testbench, macros, files or simulation tasks.'
+            ? 'Return exactly one complete synthesizable module in one systemverilog fence. No testbench, macros, files or simulation tasks. ' +
+              'Write the full logic. Avoid translate_off, translate_on, synthesis off and synthesis on in comments, and full_case or parallel_case in comments or attributes.' +
+              (c.verification === 'custom'
+                ? ' Do not use unique, unique0 or priority before case, casez, casex or if.'
+                : '')
             : step === 'tester'
               ? (fixBench ? 'Correct your previous test using the worker feedback. ' : '') +
                 'Write an executable self-checking SystemVerilog testbench, not a test plan. Use exactly one systemverilog fence with only the testbench module. Instantiate the proposed DUT through its public ports. Use Icarus-compatible syntax, avoid races, and check with !== and $fatal(1, "mismatch"). Print $display("PASS") exactly once on success then $finish. No files, dumps, macros, random tasks, external calls or includes. For a blinker, test HALF_PERIOD=1,3,4 and catch a design that ignores enable. Sample after nonblocking updates.'

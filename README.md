@@ -73,7 +73,16 @@ The simulation default is four enabled edges per toggle. The independent cocotb 
 
 ## Other custom projects
 
-Choose **RTLgym tools · Custom RTL + testbench** and describe ports, behavior and test cases in **Task**. This Live workflow expects one synthesizable `project_top` and a self-checking `tb_project_top`. The worker uses RTLgym checks and tool runners for Icarus, Verilator and Yosys. Success means the generated bench ran and the required tool checks passed. There is no independent reference or formal proof for custom tasks. Review the tests for coverage. The worker accepts SystemVerilog source in the role replies. It never loads project Python, shell commands or local test scripts. For custom and LED designs the worker strips comments once before sending the design to any tool, including the Tester simulation. The report and source hashes refer to the original submission.
+Choose **RTLgym tools · Custom RTL + testbench** and describe ports, behavior and test cases in **Task**. This Live workflow expects one synthesizable `project_top` and a self-checking `tb_project_top`. The worker uses RTLgym checks and tool runners for Icarus, Verilator and Yosys. Success means the generated bench ran and the required tool checks passed. There is no independent reference or formal proof for custom tasks. Review the tests for coverage. The worker accepts SystemVerilog source in the role replies. It never loads project Python, shell commands or local test scripts. The report and source hashes refer to the original submission.
+
+### Write the complete logic
+
+The worker rejects the following hints before running tools. Synthesis may interpret them differently from simulation, including when another tool reads the saved file.
+
+- **LED and custom designs** must omit `translate_off`, `translate_on`, `synthesis off` and `synthesis on` in comments. They must also omit `full_case` and `parallel_case` in comments or attributes.
+- **Custom designs** must also omit `unique`, `unique0` and `priority` before `case`, `casez`, `casex` or `if`. Write out the behavior for every input, including defaults. Ordinary explanatory comments are allowed.
+
+The worker removes comments before passing the design to the tools. The pinned evaluator has a known formal verification issue with zero-cell designs. Treat a passing formal result on such a design as unverified until the evaluator is updated.
 
 ## Try the popcount16 workflow
 
@@ -100,7 +109,7 @@ Choose **RTLgym tools · Custom RTL + testbench** and describe ports, behavior a
    If **Welcome to Docker** offers **Skip**, you can continue without signing in. This screen is separate from the license agreement.
 2. Wait for the engine to start. In a new PowerShell window, run `docker --host npipe:////./pipe/docker_engine info`. Look for `OSType: linux` under **Server**. If the client is missing, check the [locations Studio uses](ARCHITECTURE.md#rtlgym-worker-on-windows). If the server is unreachable, check Docker Desktop's startup status.
 3. Use the Studio **source folder** with dependencies installed, Python 3.11 or newer and the reviewed [RTLgym checkout](https://github.com/iiamramiin/rtlgym/tree/4e714b7744acf2e09e7e3b69ae200e15e5252ef1) in a sibling folder named `rtlgym`. Double-click `Setup-RTLgym.cmd`. It checks the source files, builds `rynitive-rtlgym:0.3.0-2` and checks LED blinker, custom RTL, the three popcount16 fixtures and a correction workflow. The build downloads Ubuntu packages, cocotb and the pinned sv2v release. Grading runs offline.
-4. Wait for **Worker checks passed**. The acceptance suite requires the good loop to pass, a width bug to fail simulation at `0xFFFF` and a rare-input design to pass simulation but fail formal comparison at `0xBEEF`. It also checks that simulation catches a late LED inversion and that custom synthesis retains the flip-flops in a design containing `translate_off` comments. The correction workflow must pass and its saved report must match.
+4. Wait for **Worker checks passed**. The acceptance suite requires the good loop to pass, a width bug to fail simulation at `0xFFFF` and a rare-input design to pass simulation but fail formal comparison at `0xBEEF`. It also checks that simulation catches a late LED inversion and that the worker rejects `translate_off` before synthesis. A design with ordinary comments must still synthesize to real flip-flops. The correction workflow must pass and its saved report must match.
 5. To continue a paused Pilot, select it in history and click **Resume**. The highlighted **Demo** button sets the mode for a new run. **Resume** keeps the saved mode. To start a new benchmark, select **Pilot** and then **Run pilot**.
 
 **Preflight** checks worker readiness. Open **Grade** for a verdict, the exact submitted source, tool diagnostics and the grader version. Compare the failed and corrected submissions by their hashes. Older records display **Grader version: not recorded**. Demo simulates its checks and invokes no grader.

@@ -6,6 +6,31 @@ import tempfile
 from rtlgym import checks, tools
 
 
+NON_CODE = re.compile(r'"(?:\\.|[^"\\])*"|\\\S+|//[^\n]*|/\*.*?\*/', re.S)
+COMMENT_HINT = re.compile(r"\b(?:translate_(?:off|on)|synthesis\s+(?:off|on)|full_case|parallel_case)\b", re.I)
+CASE_HINT = re.compile(r"\b(?:full_case|parallel_case)\b", re.I)
+QUALIFIER = re.compile(r"\b(?:unique0?|priority)\s+(?:case[zx]?|if)\b")
+
+
+def synthesis_hint(submitted, code, custom):
+    """Inspect saved comments as well as the design that reaches the tools."""
+    for token in NON_CODE.finditer(submitted):
+        if token[0].startswith(("//", "/*")):
+            match = COMMENT_HINT.search(token[0])
+            if match:
+                return match[0]
+    plain = NON_CODE.sub(" ", code)
+    for attribute in re.finditer(r"\(\*(?!\)).*?\*\)", plain, re.S):
+        match = CASE_HINT.search(attribute[0])
+        if match:
+            return match[0]
+    if custom:
+        match = QUALIFIER.search(plain)
+        if match:
+            return " ".join(match[0].split())
+    return None
+
+
 def source_block(text):
     blocks = re.findall(r"^```(?:systemverilog|sv)[ \t]*\n([\s\S]*?)^```[ \t]*$",
                         text.replace("\r\n", "\n"), re.M | re.I)
