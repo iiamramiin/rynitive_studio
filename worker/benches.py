@@ -76,17 +76,27 @@ def custom_checks(code, top, check, decision):
     return out
 
 
+def compile_failure(build, stage):
+    if build.timed_out or not build.returncode or build.returncode < 0:
+        return "inconclusive", stage + " compilation interrupted"
+    return "failed", stage + " compilation: " + build.log[:2000]
+
+
 def simulate_pair(code, bench, top):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        (root / "design.sv").write_text(code)
+        source = root / "design.sv"
+        source.write_text(code)
+        if top == "led_blinker":
+            # Match the evaluator's native Icarus or sv2v choice for this DUT.
+            compiled, source = tools.compile_simulation(source, top, root)
+            if not compiled.ok:
+                return compile_failure(compiled, "Design")
         (root / "test.sv").write_text(bench)
         build = tools.run(["iverilog", "-g2012", "-s", "tb_" + top, "-o", "test.vvp",
-                           "design.sv", "test.sv"], root, 20)
+                           str(source), "test.sv"], root, 20)
         if not build.ok:
-            if build.timed_out or not build.returncode or build.returncode < 0:
-                return "inconclusive", "Testbench compilation interrupted"
-            return "failed", "Testbench compilation: " + build.log[:600]
+            return compile_failure(build, "Testbench")
         sim = tools.run(["vvp", "-n", "test.vvp"], root, 10)
         if sim.timed_out or sim.returncode is None or sim.returncode < 0:
             return "inconclusive", "Testbench incomplete or exceeded resource limit"
@@ -121,4 +131,7 @@ def exercise(code, bench, top, task):
     status, detail = simulate_pair(code, bench, top)
     if task and status == "passed":
         return result("passed", "Passed reference and candidate. Caught the ignored-enable defect.")
-    return result(status, detail, "implementer" if detail.startswith("Testbench mismatch:") else "tester")
+    # The identical LED bench already compiled against the reference above.
+    design_error = detail.startswith("Testbench mismatch:") or (
+        task is not None and detail.startswith(("Design compilation:", "Testbench compilation:")))
+    return result(status, detail, "implementer" if design_error else "tester")

@@ -48,6 +48,47 @@ def result(code, **changes):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_led_pair_uses_the_file_selected_by_compile_simulation(self):
+        candidate = led.ref_path.read_text().replace("if (!rst_n)", "unique if (!rst_n)")
+        self.assertIn("unique if", candidate)
+        # Exercise the pinned compile_simulation with only its subprocesses replaced.
+        def run(args, cwd, *unused, **kwargs):
+            if args[0] == "iverilog":
+                src = next(Path(cwd) / name for name in args if name.endswith((".sv", ".v")))
+                if "unique if" in src.read_text():
+                    return tools.ToolRun(False, 1, "design.sv:8: syntax error", 0)
+                if "test.sv" in args:
+                    self.assertEqual(src.name, "candidate_icarus.v")
+            elif args[0] == "sv2v":
+                target = next(arg.split("=", 1)[1] for arg in args if arg.startswith("--write="))
+                Path(target).write_text(led.ref_path.read_text())
+            elif args[0] == "vvp":
+                return tools.ToolRun(True, 0, "PASS\n", 0)
+            else:
+                self.fail(args)
+            return tools.ToolRun(True, 0, "", 0)
+
+        with patch.object(tools, "run", side_effect=run):
+            status, detail = benches.simulate_pair(candidate, benches.source_block(bench), led.top)
+        self.assertEqual(status, "passed", detail)
+
+    def test_led_compile_failure_after_reference_goes_to_the_implementer(self):
+        for message in ("Testbench compilation: design.sv:8: syntax error", "Design compilation: syntax error"):
+            with self.subTest(message=message), patch.object(benches, "simulate_pair", side_effect=[
+                    ("passed", "ref"), ("failed", "Testbench mismatch: enable"), ("failed", message)]):
+                data = bridge.grade(fence(led.ref_path.read_text()), led, "fixture", led_result, bench)
+                self.assertEqual(data["bench"]["repair"], "implementer")
+        with patch.object(benches, "simulate_pair", return_value=("failed", "Testbench compilation: test.sv")):
+            data = bridge.grade(fence(led.ref_path.read_text()), led, "fixture", led_result, bench)
+            self.assertEqual(data["bench"]["repair"], "tester")
+
+    def test_led_design_compile_timeout_does_not_spend_a_retry(self):
+        interrupted = tools.ToolRun(False, None, "timeout", 0, timed_out=True)
+        with patch.object(tools, "compile_simulation", return_value=(interrupted, None)), \
+             patch.object(tools, "run", side_effect=AssertionError):
+            status, _ = benches.simulate_pair(led.ref_path.read_text(), benches.source_block(bench), led.top)
+            self.assertEqual(status, "inconclusive")
+
     def assert_hint_rejected(self, task, statement, hint):
         top = task.top if task else "project_top"
         code = f"module {top}(input logic led_i, output logic led);\n{statement}\nendmodule\n"

@@ -64,6 +64,8 @@ The LED task uses a trusted phase-counter reference, three cocotb tests includin
 
 The fixed worker passes only hard-coded arguments and file names to its subprocesses. The bench and RTL are untrusted data in isolated temporary files. A conservative subset of system tasks permits assertions and completion reporting. The container still provides the isolation boundary. The host neither executes these files nor mounts a project directory. The static gate inspects the original comments for synthesis directives and the comment-free source for case attributes. It also rejects decision qualifiers for custom designs without a formal reference. The bridge calls `checks.repair_source` once on each LED or custom design. It sends that same text to the evaluator, tool runners and Tester simulation. The evaluator digest is checked against the cleaned design. The evidence and proposal hashes identify the original source, including its comments.
 
+For LED simulations the Tester uses the file selected by `tools.compile_simulation`. This can be the original comment-free design or the Verilog produced by sv2v. The same testbench must first compile and pass on the reference. If it then fails to compile with the candidate, the Implementer receives the correction. An interrupted compilation remains inconclusive.
+
 ## RTLgym worker on Windows
 
 The builder and the runtime look for `resources\bin\docker.exe` under `%ProgramFiles%\Docker\Docker` and then `%LOCALAPPDATA%\Programs\DockerDesktop`. They use the local `npipe:////./pipe/docker_engine` endpoint. Studio does not search PATH, use a remote Docker context or run candidate RTL directly on Windows.

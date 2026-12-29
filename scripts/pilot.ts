@@ -24,6 +24,9 @@ try {
   assert.equal(passed.depth, 16)
   assert.equal(passed.bench?.check.status, 'passed')
   assert.equal(passed.bench?.codeHash, digest(blinkBench))
+  const qualified = await led(blinker.replace('if (!rst_n)', 'unique if (!rst_n)'))
+  assert.equal(qualified.verdict, 'passed', JSON.stringify(qualified.bench?.check))
+  assert.equal(qualified.bench?.check.status, 'passed')
   console.log(
     'PASS LED',
     passed.codeHash,

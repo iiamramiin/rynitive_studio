@@ -134,6 +134,7 @@ def grade(reply, task, engine, evaluate=rtlgym.evaluate, bench_reply=None):
         result, repair = check("skipped", "Fix the design first"), None
         if all(stages[k]["status"] == "passed" for k in required):
             result, repair = exercise(code, bench, top, task)
+            result = check(result["status"], result["detail"])
             if not task:
                 stages["simulation"] = result
                 data["accepted"] = result["status"] == "passed"
