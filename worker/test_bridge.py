@@ -48,6 +48,46 @@ def result(code, **changes):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_led_and_custom_tools_get_the_same_design_without_directives(self):
+        original = led.ref_path.read_text().replace("assign led = phase >= HALF_PERIOD;", """\
+wire led_i = (phase >= HALF_PERIOD);
+    assign led = 1'b0
+    // synthesis translate_off
+      | led_i
+    // synthesis translate_on
+    ;""")
+        self.assertIn("translate_off", original)
+        for candidate, top in [(led, led.top), (None, "project_top")]:
+            with self.subTest(top=top):
+                code = original.replace(led.top, top)
+                expected = bridge.checks.repair_source(code)
+                seen = {}
+
+                def tool(name, value):
+                    def run(src, *args):
+                        seen[name] = src.read_text()
+                        return value
+                    return run
+
+                def evaluate(t, src, **kwargs):
+                    seen["evaluate"] = src
+                    return led_result(t, src)
+
+                with patch.object(tools, "compile_iverilog", tool("compile", tools.ToolRun(True, 0, "", 0))), \
+                     patch.object(tools, "lint_verilator", tool("lint", tools.LintResult(True, [], 0, "", 0))), \
+                     patch.object(tools, "synth_yosys", tool("synth", tools.SynthResult(True, latches=0))), \
+                     patch.object(benches, "simulate_pair", side_effect=[
+                         ("passed", "ok"), ("failed", "Testbench mismatch: enable"), ("passed", "ok")]) as sim:
+                    data = bridge.grade(fence(code), candidate, "fixture", evaluate, bench.replace(led.top, top))
+                self.assertTrue(data["accepted"])
+                self.assertEqual(data["code"], code)
+                self.assertEqual(data["codeHash"], bridge.digest(code))
+                self.assertEqual(data["replyHash"], bridge.digest(fence(code)))
+                self.assertEqual(set(seen), {"evaluate"} if candidate else {"compile", "lint", "synth"})
+                seen["tester"] = sim.call_args.args[0]
+                for name, text in seen.items():
+                    self.assertEqual(text, expected, name)
+
     def test_varied_enable_detects_inversion_after_4000_clocks(self):
         # Exercise the actual stimulus and assertions without an HDL simulator.
         dut = SimpleNamespace(clk=None, rst_n=SimpleNamespace(), enable=SimpleNamespace(),

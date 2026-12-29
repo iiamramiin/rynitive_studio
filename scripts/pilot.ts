@@ -35,12 +35,10 @@ try {
   assert.equal(paused.verdict, 'failed')
   assert.equal(paused.checks.simulation.status, 'failed')
   assert.equal(paused.checks.formal.status, 'failed')
-  const lateBug = blinker
-    .replace(/\bled\b/g, 'led_i')
-    .replace('output logic led_i', 'output logic led')
-    .replace(
-      '    localparam',
-      `    logic led_i;
+  const internalLed = blinker.replace(/\bled\b/g, 'led_i').replace('output logic led_i', 'output logic led')
+  const lateBug = internalLed.replace(
+    '    localparam',
+    `    logic led_i;
     logic [12:0] age;
     always_ff @(posedge clk) begin
         if (!rst_n) age <= 0;
@@ -48,7 +46,7 @@ try {
     end
     assign led = led_i ^ (age >= 13'd4000);
     localparam`,
-    )
+  )
   const late = await led(lateBug)
   assert.equal(late.verdict, 'failed')
   assert.equal(late.checks.simulation.status, 'failed')
@@ -63,6 +61,27 @@ try {
   assert.match(weak.bench!.check.detail, /ignored enable/)
   console.log('PASS LED rejected a broken design and a testbench that ignored the defect')
   await worker.probe(AbortSignal.timeout(30000), 'custom')
+  const directed = internalLed.replaceAll('led_blinker', 'project_top').replace(
+    '    localparam',
+    `    logic led_i;
+    assign led = 1'b0
+    // synthesis translate_off
+      | led_i
+    // synthesis translate_on
+    ;
+    localparam`,
+  )
+  const synthesized = await worker.grade(
+    svFence(directed),
+    limit(),
+    'custom',
+    svFence(blinkBench.replaceAll('led_blinker', 'project_top')),
+  )
+  assert.equal(synthesized.verdict, 'passed', JSON.stringify(synthesized.checks))
+  assert.equal(synthesized.code, directed)
+  assert.equal(synthesized.codeHash, digest(directed))
+  assert.match(synthesized.checks.synthesis.detail, /\bflops [1-9]\d*\b/)
+  console.log('PASS custom translate_off design retained flops', synthesized.checks.synthesis.detail)
   const custom = await worker.grade(
     svFence(blinker.replaceAll('led_blinker', 'project_top')),
     limit(),

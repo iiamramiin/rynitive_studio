@@ -92,10 +92,13 @@ def grade(reply, task, engine, evaluate=rtlgym.evaluate, bench_reply=None):
     from benches import source_block, allowed, exercise, custom_checks
     name = task.id if task else "custom"
     top = task.top if task else "project_top"
-    code = checks.extract_code(reply, top) if name == TASK else source_block(reply)
+    submitted = checks.extract_code(reply, top) if name == TASK else source_block(reply)
+    # Keep the public artifact intact. Every project tool, including the
+    # Tester's simulator, must see the same design without comment directives.
+    code = submitted if name == TASK else checks.repair_source(submitted)
     policy = checks.static_check(code, top)
     complete = checks.has_complete_module(code, top)
-    data = dict(task=name, replyHash=digest(reply), code=code, codeHash=digest(code),
+    data = dict(task=name, replyHash=digest(reply), code=submitted, codeHash=digest(submitted),
                 engine=engine, graderVersion=evaluator.GRADER_VERSION,
                 accepted=False, testEscape=False, scope="none")
     if not complete or not policy.ok or (name != TASK and not allowed(code, top)):
