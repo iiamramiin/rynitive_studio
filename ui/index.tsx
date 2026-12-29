@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import {
   appName,
+  appVersion,
   eventText,
   graderLabel,
   taskFor,
@@ -760,6 +761,7 @@ function App() {
           <Folder />
           {p.folder}
         </span>
+        <span aria-label="Studio version">v{appVersion}</span>
         {r && (
           <span>
             <MessageSquareText />

@@ -1,4 +1,4 @@
-# Rynitive Studio · Windows 0.4.0
+# Rynitive Studio · Windows 0.4.1
 
 Rynitive Studio runs a team of up to eight agents. You decide what each one does: planning, RTL design, verification, review, documentation or other work, in the order you choose. Each agent in a Live run uses its own local Codex thread. Studio passes the public output of completed turns to later roles. Start with Demo to explore the workflow offline.
 
@@ -12,12 +12,12 @@ Close older Studio windows first. Use the launcher in the source folder for curr
 2. When there is no package for this version, setup installs the locked dependencies with `npm ci`, which replaces the generated `node_modules` folder, then builds and opens the portable app. When the package already exists, the launcher builds the current source and opens it with local Electron, downloading the runtime if needed. A failed build stops the launcher. The existing portable app stays unchanged.
 3. In **Counter lab**, leave **Demo** selected and click **Run demo**. Click an arrow timestamp or a timeline entry to read the message in **Inspector**. **Event log** includes lifecycle events. **Report** reveals the Markdown file in Explorer. Demo needs no account.
 
-To relocate a portable build, close it and move the whole `release\Rynitive Studio 0.4.0` folder. Open `Rynitive Studio.exe` at its new location. Your settings and run history remain in `%APPDATA%\Rynitive Studio`.
+To relocate a portable build, close it and move the whole `release\Rynitive Studio 0.4.1` folder. Open `Rynitive Studio.exe` at its new location. Your settings and run history remain in `%APPDATA%\Rynitive Studio`.
 
-## Start from a portable Windows ZIP
+## Start from a portable Windows folder or ZIP
 
-1. Use a local Windows 11 x64 account and allow about 1 GB for the extracted program, plus space for run history. Extract the entire Windows ZIP to a private local folder. Keep the EXE, DLLs, locales and resources together.
-2. Open the extracted **Rynitive Studio** folder and double-click `Rynitive Studio.exe`. The portable build includes Electron 45.8.2 and Codex CLI 0.180.0. No Node.js, global Codex login or API credentials are needed for this build. There is no installer, updater or Rynitive Studio code-signing certificate. If Windows or organizational policy blocks the program, stop and use a trusted source build when permitted.
+1. Close older Studio windows. Use a local Windows 11 x64 account and allow about 1 GB for the program, plus space for run history. If you have a ZIP, extract it to a private local folder. Keep the EXE, DLLs, locales and resources together.
+2. Open **Rynitive Studio 0.4.1** and double-click `Rynitive Studio.exe`. Check for **v0.4.1** in the bottom status bar. The portable build includes Electron 45.8.2 and Codex CLI 0.180.0. No Node.js, global Codex login or API credentials are needed for this build. There is no installer, updater or Rynitive Studio code-signing certificate. If Windows or organizational policy blocks the program, stop and use a trusted source build when permitted.
 3. Start with **Counter lab → Run demo**. All demo replies are scripted and tagged. Demo does not use your plan. The initial Counter lab directory is inside the local application data folder. Click **+**, name a project and choose a local folder for your own tab.
 4. Click **Configure**. Edit the task, name, time limit, correction budget, model or per-handoff approval. Select an agent to edit its name, role description and prompt. [Workflow steps](#assign-the-work) decide who does what. Save changes before launching. Use **Add agent** for another reader. The counter demo uses a fixed example even when you change the task.
 5. To attach context, use **Append project source**. Review the appended plain text before saving. Supported UTF-8 file extensions include .v, .vh, .sv, .svh, .vhd, .vhdl, .py, .c, .cpp, .h, .rs, .ts, .js, .md and .txt. The file must be a regular, unlinked file under the selected project, at most 12,000 bytes. Studio adds it as a labeled code block. Keep the fence lines, because they protect RTL from the secret filter. The combined task limit is 16,000 characters. Never include secrets or source you cannot share.
@@ -192,7 +192,7 @@ If you already have the local 0.3.0-2 or 0.3.0-1 worker, run `python -B worker/b
    If **Welcome to Docker** offers **Skip**, you can continue without signing in. This screen is separate from the license agreement.
 2. Wait for the engine to start. In a new PowerShell window, run `docker --host npipe:////./pipe/docker_engine info`. Look for `OSType: linux` under **Server**. If the client is missing, check the [locations Studio uses](ARCHITECTURE.md#rtlgym-worker-on-windows). If the server is unreachable, check Docker Desktop's startup status.
 3. Use the Studio **source folder** with dependencies installed, Python 3.11 or newer and the reviewed [RTLGym checkout](https://github.com/iiamramiin/rtlgym/tree/5f318d8a932330be0273091de0499a64a77ca9fd) in a sibling folder named `rtlgym`. Double-click `Setup-RTLgym.cmd`. It checks the source files, builds `rynitive-rtlgym:0.3.0-3` and checks LED blinker, custom RTL, the three popcount16 fixtures and a correction workflow. The build downloads Ubuntu packages, cocotb and the pinned sv2v release. Grading runs offline.
-4. Wait for **Worker checks passed**. The acceptance suite requires the good loop to pass, a width bug to fail simulation at `0xFFFF` and a rare-input design to pass simulation but fail formal comparison at `0xBEEF`. It also checks that simulation catches a late LED inversion and that the worker rejects `translate_off` before synthesis. A design with ordinary comments must still synthesize to real flip-flops. The correction workflow must pass and its saved report must match.
+4. Wait for **Worker checks passed**. The acceptance suite requires the good loop to pass, a width bug to fail simulation at `0xFFFF` and a rare-input design to pass simulation but fail formal comparison at `0xBEEF`. Formal comparison must reject the two zero-cell designs and the LED design that resets only its counter. The suite also checks that simulation catches a late LED inversion and that the worker rejects `translate_off` before synthesis. A design with ordinary comments must still synthesize to real flip-flops. The correction workflow must pass and its saved report must match.
 5. To continue a paused Pilot, select it in history and click **Resume**. The highlighted **Demo** button sets the mode for a new run. **Resume** keeps the saved mode. To start a new benchmark, select **Pilot** and then **Run pilot**.
 
 **Preflight** checks worker readiness. Open **Grade** for a verdict, the exact submitted source, tool diagnostics and the grader version. Compare the failed and corrected submissions by their hashes. Older records display **Grader version: not recorded**. Demo simulates its checks and invokes no grader.
@@ -200,6 +200,8 @@ If you already have the local 0.3.0-2 or 0.3.0-1 worker, run `python -B worker/b
 If setup reports a required commit and **Nothing was built**, the checkout is missing a reviewed file or its contents differ. Verify the revision with `python -B worker\build.py --check` before building. This check reads the pinned inputs without starting Docker or changing an existing image.
 
 For manual setup, run the following in the source directory. To build from another reviewed checkout, use `python -B worker\build.py --source <checkout>` with the checkout directory in place of the placeholder. The portable folder includes the builder. The setup script and acceptance runner require the source tree.
+
+If your portable folder contains `worker\inputs`, you can build directly from that folder with `python -B worker\build.py --source worker\inputs`. Add `--upgrade` to reuse a local toolchain or `--check` to verify the files without Docker.
 
 ```powershell
 npm.cmd run test:bridge
@@ -288,11 +290,13 @@ npm.cmd run test:native
 npm.cmd run package:win
 ```
 
+For a portable package with the reviewed grader files, set `$env:RTLGYM_SOURCE = (Resolve-Path ..\rtlgym).Path` before packaging. The packager includes only the files listed in `worker/inputs.json` and checks their SHA-256 hashes before publishing the folder.
+
 - The test suite uses synthetic identity data, local HTTP callbacks, temporary stores and stdio fixtures. The protocol probe starts the pinned native CLI with a placeholder, initializes it and creates a read-only thread. It never sends turn/start or uses your saved login.
 - The UI test uses Microsoft Edge on Windows. To use another installed Chromium browser, set `QA_CHROMIUM` to its executable. The test runs the React bundle and intent handler with a temporary profile and a simulated desktop shell.
 - The Windows native test uses a temporary application profile and synthetic encrypted session. If Electron was installed with lifecycle scripts disabled, set `ELECTRON_WIN_ZIP` to the matching cached Windows x64 Electron ZIP. The test verifies the archive checksum. An Electron launch failure leaves native restart unverified.
 - The native test first resumes the original fixed-role Demo at approval and pause boundaries. It then creates a separate LED Blinker project with **Design, verify, review, document**, restarts at the Manager's review approval and checks that the simulated grade and earlier steps are preserved. A successful run also checks the new project's documentation and report.
-- Packaging creates `release\Rynitive Studio 0.4.0\Rynitive Studio.exe` with its runtime. Move any existing output directory first. Check the pinned dependencies and bundled license files. For reproducibility, use the lockfile and avoid substituting a global Codex binary.
+- Packaging creates `release\Rynitive Studio 0.4.1\Rynitive Studio.exe` with its runtime. Move any existing output directory first. Check the pinned dependencies and bundled license files. For reproducibility, use the lockfile and avoid substituting a global Codex binary.
 
 ## Design limits
 

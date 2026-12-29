@@ -2,7 +2,7 @@
 setlocal EnableExtensions DisableDelayedExpansion
 title Rynitive Studio
 cd /d "%~dp0" || exit /b 1
-set "app=release\Rynitive Studio 0.4.0"
+set "app=release\Rynitive Studio 0.4.1"
 echo Rynitive Studio - Windows x64
 echo Keep this window open while Studio builds.
 echo.

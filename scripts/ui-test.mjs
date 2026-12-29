@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import assert from 'node:assert/strict'
+import pkg from '../package.json' with { type: 'json' }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rynitive-studio-ui-'))
 const dist = path.resolve('dist')
 const url = pathToFileURL(path.join(dist, 'index.html')).href
@@ -192,6 +193,7 @@ try {
   await page.locator('.node').last().waitFor()
   assert.equal(await page.title(), 'Rynitive Studio')
   assert.equal(await page.locator('.brand').innerText(), 'Rynitive Studio')
+  assert.equal(await page.getByLabel('Studio version').innerText(), 'v' + pkg.version)
   await page.waitForTimeout(400)
   assert.equal(await page.locator('.node').count(), 5)
   assert.equal(await page.locator('.react-flow__edge').count(), 4)

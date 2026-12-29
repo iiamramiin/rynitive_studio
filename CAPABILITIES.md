@@ -1,10 +1,10 @@
 # Rynitive Studio capabilities
 
-**Windows x64 · 0.4.0 source tree · Updated December 29, 2026**
+**Windows x64 · 0.4.1 · Updated December 29, 2026**
 
-These results cover the current source changes. They do not certify an existing portable build. A green check applies only to the test named in that row.
+These results cover the 0.4.1 source and the checks named below. Opening the portable application on a Windows desktop is still pending.
 
-On December 29, 2026, all 119 tests ran and passed on Windows x64 with Node.js 24.24.0. The build, offline protocol check and all 13 Chrome UI groups passed, including the Windows terminal checks. Two filesystem checks simulated link metadata because the test environment denied hard-link and junction creation.
+On December 29, 2026, all 120 tests ran and passed on Windows x64 with Node.js 24.24.0. The build, offline protocol check, 25 bridge tests and all 13 Chrome UI groups passed, including the Windows terminal checks. Two filesystem checks simulated link metadata because the test environment denied hard-link and junction creation.
 
 **Status key** · ✅ Checked · 🟡 Partial or awaiting verification · ⛔ Blocked · ⏳ Planned
 
@@ -12,6 +12,7 @@ On December 29, 2026, all 119 tests ran and passed on Windows x64 with Node.js 2
 
 | Capability | Status | Scope |
 | --- | --- | --- |
+| Portable package contents | ✅ Checked | The Windows x64 build contains both executables, all six application bundles, terminal modules, licenses and the 16 pinned grader files. All 30 local guide links resolved. Private development notes were excluded. |
 | Source launcher | 🟡 Partial | A Windows test with a temporary package folder confirmed that the launcher attempts the current build and stops if it fails. Opening the native window remains unverified. |
 | [New projects](README.md#create-led-blinker-with-agents) | ✅ Checked | Chrome exercised the folder picker with a simulated dialog, saved workflow settings and displayed the selected task. |
 | [Verification and Example Projects](README.md#choose-a-task-and-verification-mode) | ✅ Checked | Chrome covered both verification modes, both examples, restoring the original task and reopening saved settings. |
@@ -50,7 +51,7 @@ The worker uses a reviewed subset of RTLGym. [Setup and acceptance checks](READM
 
 | Capability | Status | Scope |
 | --- | --- | --- |
-| Worker setup | ⛔ Blocked on a mismatched checkout | Setup requires the exact reviewed files. The bridge tests below used a separate snapshot of the pinned revision. |
+| Worker setup | 🟡 Partial | All 16 reviewed files at `5f318d8` matched the manifest. Tests simulated offline upgrades from either previous toolchain. Docker was unavailable to build and test `rynitive-rtlgym:0.3.0-3`. |
 | Grader version | ✅ Checked | The Python bridge returned the evaluator version on all three tasks. Tests covered display, reports, final events and the “not recorded” fallback for older journals. |
 | Evidence integrity | ✅ Checked | Inline HDL, signal names in diagnostics and original source hashes survived validation and reload. Tests also covered credential filtering. |
 | Diagnostic length | ✅ Checked | The bridge retained a 2,000-character compile error. Seven long diagnostics fit the receiver limits. |
@@ -76,7 +77,7 @@ The worker uses a reviewed subset of RTLGym. [Setup and acceptance checks](READM
 
 | Capability | Status | Next check |
 | --- | --- | --- |
-| Updated worker and portable application | 🟡 Pending | Validate the reviewed worker inputs, run Docker acceptance and check the packaged Windows application. |
+| Updated worker and portable application | 🟡 Pending | Run Docker acceptance and open the Windows package. Check for **v0.4.1** in the status bar, then verify saved workflows, the terminal and file prompts. |
 | Vivado and QuestaSim | ⏳ Planned | Collect vendor tool reports. |
 | Parallel repository editing | ⏳ Planned | Isolate concurrent writers before enabling parallel edits. |
 

@@ -5,6 +5,7 @@ export { order, withBench } from './plan.ts'
 import metadata from '../package.json' with { type: 'json' }
 
 export const appName = metadata.productName
+export const appVersion = metadata.version
 export const ledTask =
   'Create a SystemVerilog LED blinker from scratch. Module led_blinker has one-bit inputs clk, rst_n, enable and output led. Integer parameter HALF_PERIOD defaults to 4 and supports positive values including 1. On a rising clock edge a low synchronous reset clears the count and turns the LED off, even when paused. Toggle after exactly HALF_PERIOD enabled edges. Hold count and LED while disabled. Use one clock. Test periods 1, 3 and 4, reset priority, exact timing, pause before a toggle and resume.'
 export type Verification = 'popcount16' | 'led_blinker' | 'custom'

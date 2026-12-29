@@ -98,6 +98,22 @@ fs.mkdirSync(path.join(out, 'worker'))
 for (const name of ['bridge.py', 'benches.py', 'build.py', 'inputs.json', 'Dockerfile'])
   fs.copyFileSync(path.join('worker', name), path.join(out, 'worker', name))
 fs.cpSync('worker/led_blinker', path.join(out, 'worker', 'led_blinker'), { recursive: true })
+// A source-only build can omit the checkout. Release builds include just the pinned text files.
+if (process.env.RTLGYM_SOURCE) {
+  const source = fs.realpathSync(process.env.RTLGYM_SOURCE)
+  const inputs = read('worker/inputs.json')
+  for (const [name, digest] of Object.entries(inputs)) {
+    const file = fs.realpathSync(path.resolve(source, name))
+    const relative = path.relative(source, file)
+    if (path.isAbsolute(relative) || relative.startsWith('..') || relative.split(path.sep).join('/') !== name)
+      throw Error('Invalid RTLGym input path: ' + name)
+    const dest = path.join(out, 'worker', 'inputs', name)
+    fs.mkdirSync(path.dirname(dest), { recursive: true })
+    fs.writeFileSync(dest, fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n'))
+    checked(dest, digest, 'sha256', 'hex')
+  }
+  console.log('Packaged and verified %d RTLGym inputs.', Object.keys(inputs).length)
+}
 fs.accessSync(path.join(resource, 'codex', 'bin', 'codex.exe'))
 fs.renameSync(out, destination)
 process.off('exit', discard)

@@ -82,7 +82,7 @@ The main process owns the project registry, workflow plan and journal. A single 
 
 Each JSONL commit contains a public event and the controller checkpoint. A handoff pointer preserves the original prompt across a shutdown. Legacy journals use an open handoff after the last committed reply. Approval, dispatch and accepted turn IDs remain distinct. Restart never launches a run. An explicit resume checks registration and consent for Live, then reconciles pending work against full items from paginated local thread history. A single correlated completed public answer is required. An in-progress result stays paused and ambiguous history stops. A pause requested during a turn takes effect at the next safe boundary.
 
-## Paired design and testbench submissions in 0.4.0
+## Paired design and testbench submissions in 0.4.1
 
 Prompts name the responsibility of the step, so renamed agents keep their assignment. An explicit RTL defect takes priority over a separate request for test evidence in the same review. The original review remains visible, and explicit owner decisions still control an unclear verdict.
 
@@ -99,6 +99,8 @@ The fixed worker passes only hard-coded arguments and file names to its subproce
 For LED simulations the testbench uses the file selected by `tools.compile_simulation`. This can be the original comment-free design or the Verilog produced by sv2v. The same testbench must first compile and pass on the reference. If it then fails to compile with the candidate, the design step receives the correction. An interrupted compilation remains inconclusive.
 
 ## RTLGym worker on Windows
+
+Studio 0.4.1 uses RTLGym 0.3.0, grader 13 and image `rynitive-rtlgym:0.3.0-3`. The builder verifies 16 files against the reviewed manifest before copying them. Offline upgrades reuse only the installed toolchain and replace the worker inputs. The formal check maps the candidate to gates with Yosys and ABC. Uninitialized registers may start at either value. The LED proof applies synchronous reset on the first cycle and checks the following cycles through cycle 16. Unsupported formal models yield inconclusive evidence. A custom project still has no independent formal reference.
 
 The builder and the runtime look for `resources\bin\docker.exe` under `%ProgramFiles%\Docker\Docker` and then `%LOCALAPPDATA%\Programs\DockerDesktop`. They use the local `npipe:////./pipe/docker_engine` endpoint. Studio does not search PATH, use a remote Docker context or run candidate RTL directly on Windows.
 
