@@ -79,6 +79,26 @@ test('bounded correction, test only after pass', async (t) => {
   assert.equal(bad.status, 'failed')
   assert(!bad.events.some((e) => e.agent === 'tester'))
 })
+test('ten corrections are allowed and persist without changing the default or accepting eleven', async (t) => {
+  const { wf, p, store } = make(t, {
+    async execute(q) {
+      return q.step === 'reviewer' ? 'REVISE\nReset polarity is wrong.' : 'Draft'
+    },
+  })
+  assert.equal(p.config.retries, 1)
+  p.config.retries = 10
+  store.save(p)
+  assert.equal(new Store(store.dir).projects[0].config.retries, 10)
+  const run = wf.start(p, 'demo')
+  await done(wf)
+  assert.equal(run.status, 'failed')
+  assert.equal(run.round, 10)
+  assert.equal(run.events.filter((e) => e.type === 'reply' && e.agent === 'implementer').length, 11)
+  for (const invalid of [-1, 1.5, 11]) {
+    p.config.retries = invalid
+    assert.throws(() => store.save(p))
+  }
+})
 test('reject cyclic, detached or out-of-order dependencies', () => {
   const c = defaults('a')
   c.agents[1].after = ['reviewer']

@@ -90,14 +90,20 @@ export function markdown(r: Run) {
 
 // 0.4.0 validates project.config strictly at startup. Keep optional overrides
 // beside it in the project list. Run journals retain the exact model snapshot.
-type SavedProject = Project & { agentModels?: Record<string, string> }
+type SavedProject = Project & { agentModels?: Record<string, string>; correctionRetries?: number }
 function projectForDisk(p: Project): SavedProject {
   const agentModels: Record<string, string> = {}
   const agents = p.config.agents.map(({ model, ...agent }) => {
     if (model) agentModels[agent.id] = model
     return agent
   })
-  return Object.keys(agentModels).length ? { ...p, config: { ...p.config, agents }, agentModels } : p
+  const saved: SavedProject = { ...p, config: { ...p.config, agents } }
+  if (Object.keys(agentModels).length) saved.agentModels = agentModels
+  if (p.config.retries > 3) {
+    saved.correctionRetries = p.config.retries
+    saved.config.retries = 3
+  }
+  return saved
 }
 
 export class Store {
@@ -109,8 +115,9 @@ export class Store {
     const f = path.join(dir, 'projects.json')
     if (fs.existsSync(f)) {
       const saved: SavedProject[] = JSON.parse(fs.readFileSync(f, 'utf8'))
-      this.projects = saved.map(({ agentModels, ...p }) => {
+      this.projects = saved.map(({ agentModels, correctionRetries, ...p }) => {
         id.parse(p.id)
+        if (correctionRetries !== undefined) p.config.retries = correctionRetries
         if (agentModels !== undefined) {
           if (!agentModels || typeof agentModels !== 'object' || Array.isArray(agentModels))
             throw Error('Invalid project model settings.')

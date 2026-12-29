@@ -469,6 +469,9 @@ try {
   const agentModel = settings.getByLabel('Live model', { exact: true })
   const selectAgent = (name) => settings.getByRole('button', { name, exact: true }).click()
   await settings.getByLabel('Default Live model').fill('gpt-default')
+  const retries = settings.getByLabel('Correction retries')
+  assert.equal(await retries.getAttribute('max'), '10')
+  await retries.fill('10')
   await selectAgent('Manager')
   assert.equal(await agentModel.getAttribute('placeholder'), 'gpt-default')
   await agentModel.fill('gpt-planning')
@@ -499,6 +502,7 @@ try {
   assert.deepEqual((await state()).current, JSON.parse(JSON.stringify(approval)))
   const savedConfig = (await state()).projects.find((p) => p.id === approval.project).config
   assert.equal(savedConfig.model, 'gpt-default')
+  assert.equal(savedConfig.retries, 10)
   assert.deepEqual(
     savedConfig.agents.map((a) => a.model),
     ['gpt-planning', 'gpt-implementation', undefined, undefined, 'gpt-timing'],

@@ -25,13 +25,14 @@ const agent = z
     after: z.array(z.string()).max(8),
   })
   .strict()
+export const maxRetries = 10
 export const settings = z
   .object({
     name,
     task: z.string().trim().min(1).max(16000),
     agents: z.array(agent).min(4).max(8),
     minutes: z.number().int().min(1).max(120),
-    retries: z.number().int().min(0).max(3),
+    retries: z.number().int().min(0).max(maxRetries),
     manual: z.boolean(),
     revisionDemo: z.boolean(),
     verification: z.enum(['popcount16', 'led_blinker', 'custom']).optional(),

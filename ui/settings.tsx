@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { X, Plus, Trash2, FilePlus2, Check } from 'lucide-react'
-import { order, type Agent, type Project, type Config, settings, taskFor } from '../src/domain.ts'
+import { maxRetries, order, type Agent, type Project, type Config, settings, taskFor } from '../src/domain.ts'
 import { Icon } from './graph'
 export function Settings({
   project,
@@ -297,7 +297,7 @@ export function Settings({
                     <input
                       type="number"
                       min="0"
-                      max="3"
+                      max={maxRetries}
                       value={c.retries}
                       onChange={(e) => update({ retries: Number(e.target.value) })}
                     />
