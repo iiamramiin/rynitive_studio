@@ -91,9 +91,7 @@ for (const name of [
   'RTLGYM-LICENSE.txt',
   'README.md',
   'CAPABILITIES.md',
-  'PROGRESS.md',
   'ARCHITECTURE.md',
-  'AGENTS.md',
 ])
   if (fs.existsSync(name)) fs.copyFileSync(name, path.join(out, name))
 fs.mkdirSync(path.join(out, 'worker'))
