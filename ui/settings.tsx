@@ -92,6 +92,7 @@ export function Settings({
                   Responsibility & prompt
                   <textarea
                     value={a.prompt}
+                    spellCheck
                     maxLength={2400}
                     onChange={(e) => edit({ prompt: e.target.value })}
                   />
@@ -215,6 +216,7 @@ export function Settings({
                     rows={5}
                     maxLength={16000}
                     readOnly={fixed}
+                    spellCheck={!fixed}
                     value={taskFor(c)}
                     onChange={(e) => update({ task: e.target.value })}
                   />

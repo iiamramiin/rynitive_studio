@@ -22,6 +22,8 @@ To relocate the application, close it and move the whole `release\Rynitive Studi
 4. Click **Configure**. Edit the task, name, time limit, correction budget, model or per-handoff approval. Select an agent to edit its name, role, prompt and dependencies. Save changes before launching. Use **Add specialist** for another reader. The counter demo uses a fixed example even when you change the task.
 5. To attach context, use **Append project source**. Review the appended plain text before saving. Supported UTF-8 file extensions include .v, .vh, .sv, .svh, .vhd, .vhdl, .py, .c, .cpp, .h, .rs, .ts, .js, .md and .txt. The file must be a regular, unlinked file under the selected project, at most 12,000 bytes. Studio adds it as a labeled code block. Keep the fence lines, because they protect RTL from the secret filter. The combined task limit is 16,000 characters. Never include secrets or source you cannot share.
 
+Right-click an underlined word in an editable task or agent prompt to see spelling suggestions. Choose a suggestion to replace the word. Suggestions depend on the available dictionary. The source editor and terminal keep spellchecking off.
+
 ## Project files and terminal
 
 1. Select your project tab, then **Project files** beside the account indicator. **Explorer** lists supported sources and folders. Select a file or choose **New source** and enter a project-relative name such as `rtl/counter.sv` in an existing folder.

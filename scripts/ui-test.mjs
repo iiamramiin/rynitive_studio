@@ -27,6 +27,7 @@ const browser = await chromium.launch(
 const page = await browser.newPage({ viewport: { width: 1440, height: 930 } })
 page.setDefaultTimeout(7000)
 const failures = []
+let contextMenu, menuItems, replacement
 page.on('pageerror', (e) => failures.push(e.message))
 page.on('console', (m) => {
   if (['warning', 'error'].includes(m.type())) console.log(m.type(), m.text().slice(0, 300))
@@ -34,7 +35,12 @@ page.on('console', (m) => {
 const sender = {
   mainFrame: { url },
   setWindowOpenHandler() {},
-  on() {},
+  on(name, handler) {
+    if (name === 'context-menu') contextMenu = handler
+  },
+  replaceMisspelling(word) {
+    replacement = word
+  },
   send(_, s) {
     void page.evaluate((s) => window.update?.(s), s).catch(() => {})
   },
@@ -66,7 +72,16 @@ const shell = {
       throw Error(message)
     },
   },
-  Menu: { setApplicationMenu() {} },
+  Menu: {
+    setApplicationMenu() {},
+    buildFromTemplate(items) {
+      return {
+        popup: () => {
+          menuItems = items
+        },
+      }
+    },
+  },
   ipcMain: {
     handle: (name, fn) => {
       if (name === 'intent') pending.resolve(fn)
@@ -113,6 +128,31 @@ try {
     return await pending.promise
   }
   let listener = await restart()
+  const spelling = {
+    frame: sender.mainFrame,
+    isEditable: true,
+    spellcheckEnabled: true,
+    formControlType: 'text-area',
+    misspelledWord: 'precesion',
+    dictionarySuggestions: ['precision', 'precession'],
+    editFlags: { canCopy: true, canPaste: true },
+  }
+  assert.equal(typeof contextMenu, 'function')
+  contextMenu({}, spelling)
+  assert.deepEqual(
+    menuItems.slice(0, 2).map((item) => item.label),
+    spelling.dictionarySuggestions,
+  )
+  assert.equal(replacement, undefined)
+  menuItems[0].click()
+  assert.equal(replacement, 'precision')
+  menuItems = undefined
+  contextMenu({}, { ...spelling, spellcheckEnabled: false })
+  contextMenu({}, { ...spelling, isEditable: false })
+  assert.equal(menuItems, undefined)
+  contextMenu({}, { ...spelling, dictionarySuggestions: [] })
+  assert(menuItems.some((item) => item.role === 'paste'))
+  console.log('PASS · spelling suggestions and replacement through the desktop menu handler')
   await page.exposeFunction('invoke', (a) => listener({ sender, senderFrame: sender.mainFrame }, a))
   await page.exposeFunction('reviewOwner', (a) => openOwner({ sender, senderFrame: sender.mainFrame }, a))
   // Exercise the packaged preload with a local IPC double. Echo keystrokes

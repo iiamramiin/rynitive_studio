@@ -249,6 +249,44 @@ async function handle(a: Action) {
     }
   }
 }
+function installSpellingMenu(win: BrowserWindow) {
+  const contents = win.webContents
+  contents.on('context-menu', (_event, params) => {
+    if (
+      contents.mainFrame.url !== page ||
+      (params.frame && params.frame !== contents.mainFrame) ||
+      !params.isEditable ||
+      !params.spellcheckEnabled ||
+      !['text-area', 'input-text'].includes(params.formControlType)
+    )
+      return
+
+    const items: Electron.MenuItemConstructorOptions[] = []
+    if (params.misspelledWord) {
+      for (const word of params.dictionarySuggestions) {
+        items.push({
+          label: word.replaceAll('&', '&&'),
+          click: () => {
+            if (!win.isDestroyed()) contents.replaceMisspelling(word)
+          },
+        })
+      }
+      if (!items.length) items.push({ label: 'No spelling suggestions', enabled: false })
+      items.push({ type: 'separator' })
+    }
+    const flags = params.editFlags
+    items.push(
+      { role: 'undo', enabled: flags.canUndo },
+      { role: 'redo', enabled: flags.canRedo },
+      { type: 'separator' },
+      { role: 'cut', enabled: flags.canCut },
+      { role: 'copy', enabled: flags.canCopy },
+      { role: 'paste', enabled: flags.canPaste },
+      { role: 'selectAll', enabled: flags.canSelectAll },
+    )
+    Menu.buildFromTemplate(items).popup({ window: win })
+  })
+}
 function boot() {
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, respond) => respond(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
@@ -310,9 +348,11 @@ function boot() {
       contextIsolation: true,
       sandbox: true,
       webSecurity: true,
+      spellcheck: true,
       devTools: !app.isPackaged,
     },
   })
+  installSpellingMenu(window)
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-prevent-unload', (e) => {
     if (
