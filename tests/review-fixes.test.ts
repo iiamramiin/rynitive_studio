@@ -291,6 +291,29 @@ const rtl = [
   'assign d = sk-round_constant_q;',
 ]
 const design = 'module arb(input logic clk);\n  ' + rtl.join('\n  ') + '\nendmodule'
+test('inline review expressions keep their full HDL syntax through repeated filtering', () => {
+  const expressions = [
+    'grant_token = ~busy & req;',
+    'assign grant_token = req && ready;',
+    "if (grant_token == 1'b1)",
+    'access_token = {a, b};',
+    'grant_token = req ? a : b;',
+    "token = count + 1'b1;",
+  ]
+  const advice = expressions.map((s) => 'Try `' + s + '` here.')
+  assert.deepEqual(
+    advice.map((s) => clean({ text: redact(s) }).text),
+    advice,
+  )
+  const key = 'ghp_' + 'A1bc'.repeat(9)
+  for (const value of ['password = hunter2', 'token: abc123', key, 'access_token = {' + key + ', b};']) {
+    for (const s of [value, '`' + value + '`']) {
+      const out = redact(advice.join(' ') + ' Avoid ' + s)
+      assert(out.startsWith(advice.join(' ')))
+      assert.doesNotMatch(out, /hunter2|abc123|ghp_/)
+    }
+  }
+})
 test('inline HDL survives prose filtering without exempting other inline secrets', () => {
   const advice = "Set `grant_token = req & ready;` and `TOKEN = 8'h69;`."
   assert.equal(redact(advice), advice)

@@ -9,13 +9,16 @@ const privateKey: Rule = [
 // ghr_checkpoint_q (global history register) do.
 const github = String.raw`gh[pousr]_[A-Za-z0-9]{16,}`
 const bearer: Rule = [/\bBearer\s+[^\s"',;]+/gi, 'Bearer [removed]']
-const prose: Rule[] = [
+const credentials: Rule[] = [
   [
     new RegExp(String.raw`\b(?:${github}|(?:sk-|github_pat_|xox[baprs]-|AKIA)[\w.-]{8,})`, 'gi'),
     '[credential removed]',
   ],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[token removed]'],
   bearer,
+]
+const prose: Rule[] = [
+  ...credentials,
   [
     /\b((?:[\w.-]*[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|token|password|secret|authorization|cookie|code_verifier|client_secret))["']?\s*[:=]\s*[^\n]+/gi,
     '$1=[removed]',
@@ -38,9 +41,27 @@ const query = /([?&](?:code|state|id_token_hint)=)[^&#\s]+/gi
 const apply = (s: string, rules: Rule[]) => rules.reduce((text, [find, to]) => text.replace(find, to), s)
 const hdl = /^(?:systemverilog|verilog|svh?|vh?|vhdl?)$/i
 const unit = /^[ \t]*(?:macro)?(module|package|interface)\s+[A-Za-z_]\w*\s*[#(;][\s\S]*?\bend\1\b/gm
-// Require a single HDL expression, never a whole sentence containing one.
-const inlineHdl =
-  /^(?:(?:(?:assign|localparam|parameter)\s+)?[a-z_]\w*\s*(?:=|<=)\s*)?(?:\d+'s?[bodh][0-9a-f_xz?]+|[a-z_]\w*(?:\s*[&|^]\s*[a-z_]\w*)+)\s*;?$/i
+// Match a single expression. A plain name on the right could be a password.
+const signal = String.raw`[a-z_]\w*`
+const literal = String.raw`\d+'s?[bodh][0-9a-f_xz?]+`
+const operand = String.raw`(?:[~!]\s*)?(?:${signal}|${literal})`
+const expressions = [
+  literal,
+  String.raw`${operand}(?:\s*(?:&&?|\|\|?|\^)\s*${operand})+`,
+  String.raw`${operand}\s*[+-]\s*${literal}`,
+  String.raw`\{\s*${operand}(?:\s*,\s*${operand})+\s*\}`,
+  String.raw`${operand}\s*\?\s*${operand}\s*:\s*${operand}`,
+].map((body) => new RegExp('^' + body + '$', 'i'))
+const condition = new RegExp(String.raw`^if\s*\(\s*${signal}\s*[!=]==?\s*${literal}\s*\)$`, 'i')
+function inlineHdl(text: string) {
+  if (apply(text, credentials) !== text) return false
+  if (condition.test(text)) return true
+  const rhs = text
+    .replace(/^(?:(?:assign|localparam|parameter)\s+)?[a-z_]\w*\s*(?:=|<=)\s*/i, '')
+    .replace(/;$/, '')
+    .trimEnd()
+  return expressions.some((pattern) => pattern.test(rhs))
+}
 
 // Find RTL in mixed text: fenced blocks labeled as an HDL, plus bare
 // module ... endmodule text. A labeled fence can only open a block, so it starts a
@@ -58,7 +79,7 @@ function rtlSpans(s: string) {
   if (open?.rtl) spans.push([open.from, s.length])
   for (const m of s.matchAll(unit)) spans.push([m.index, m.index + m[0].length])
   for (const m of s.matchAll(/(?<!`)`([^`\r\n]+)`(?!`)/g)) {
-    if (inlineHdl.test(m[1].trim())) spans.push([m.index, m.index + m[0].length])
+    if (inlineHdl(m[1].trim())) spans.push([m.index, m.index + m[0].length])
   }
   return spans.sort((a, b) => a[0] - b[0])
 }

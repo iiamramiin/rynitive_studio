@@ -179,7 +179,7 @@ The Windows data root is `%APPDATA%\Rynitive Studio`. Protect this directory wit
 | records/*.md | Regenerated report for each run, including failed and cancelled attempts. |
 | threads/ | Dedicated per-project Codex homes, empty working directories and Codex-managed local thread history used for resume. |
 
-Project text, reports and journals are plaintext. Treat all local data as sensitive. The filter recognizes labeled HDL fences, module text and simple inline expressions such as `grant_token = req & ready;`. It preserves port names in tool output while removing recognizable credentials. Filtering cannot catch every secret. Codex maintains its own thread files. The Live provider receives the task, prompts and handoffs. The renderer has no direct network access.
+Project text, reports and journals are plaintext. Treat all local data as sensitive. The filter recognizes labeled HDL fences, module text and inline HDL expressions such as `grant_token = ~busy & req;` and `access_token = {a, b};`. It preserves port names in tool output while removing recognizable credentials. Filtering cannot catch every secret. Codex maintains its own thread files. The Live provider receives the task, prompts and handoffs. The renderer has no direct network access.
 
 To exercise recovery without plan usage, use Demo with **Approve every handoff** enabled. Approve the Manager, close the app at the next approval, and reopen it. The newest unfinished run is selected first. Click **Resume**, inspect the pending handoff and approve it. During an active step, the pause icon requests a stop after that step completes. Restart and select **Resume** again. On the four-role counter example, a complete run has five handoffs, five accepted turns and five replies.
 
