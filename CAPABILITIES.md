@@ -61,8 +61,7 @@ The worker uses a reviewed subset of RTLGym. [Setup and acceptance checks](READM
 | [Synthesis hints](README.md#write-the-complete-logic) | ✅ Checked | Static tests reject synthesis directives in LED and custom designs. They also reject custom decision qualifiers and allow ordinary comments. |
 | Custom RTL and testbench | 🟡 Partial | The Docker checks require static rejection of `translate_off` and nonzero flip-flops for the normally commented design. Custom tasks have no formal reference. |
 | Compilation, lint, simulation, synthesis and formal comparison | 🟡 Pending | Run the worker acceptance suite to measure Icarus, Verilator, cocotb and Yosys results. |
-
-**Known limitation** · The pinned formal checker can accept an incorrect design with zero synthesized cells. Verification of this case is pending an evaluator update.
+| Zero-cell regression | 🟡 Docker pending | The grader 13 acceptance suite requires the Popcount16 and LED zero-cell fixtures to pass simulation and fail formal comparison. |
 
 ### Expected popcount16 results
 

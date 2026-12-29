@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { LocalWorker, WorkerIssue } from '../src/worker.ts'
 import fixtures from '../src/pilot-fixtures.json' with { type: 'json' }
-import { digest } from '../src/verification.ts'
+import { digest, type Grade } from '../src/verification.ts'
 import { Workflow, Demo } from '../src/workflow.ts'
 import { defaults } from '../src/domain.ts'
 import { Store, markdown } from '../src/store.ts'
@@ -12,6 +12,21 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { blinker, brokenBlinker, blinkBench, svFence } from '../src/blinker.ts'
 
+// These designs simulate the requested function. The incomplete unique cases
+// let synthesis fold each output to a constant. Static rejection is insufficient.
+function expectZeroCellFailure(g: Grade) {
+  const detail = JSON.stringify(g.checks)
+  assert.equal(g.graderVersion, '13')
+  assert.equal(g.checks.simulation.status, 'passed', detail)
+  assert.equal(g.checks.synthesis.status, 'passed', detail)
+  assert.match(g.checks.synthesis.detail, /\bcells 0\b.*\bflops 0\b/)
+  assert.equal(g.checks.formal.status, 'failed', detail)
+  assert.equal(g.accepted, false)
+  assert.equal(g.verdict, 'failed', detail)
+  assert(g.testEscape)
+  console.log('PASS', g.task, 'zero-cell design failed formal comparison')
+}
+
 try {
   const worker = new LocalWorker()
   const limit = () => AbortSignal.timeout(300000)
@@ -19,6 +34,7 @@ try {
   const led = (rtl: string, tb = blinkBench) =>
     worker.grade(svFence(rtl), limit(), 'led_blinker', svFence(tb))
   const passed = await led(blinker)
+  assert.equal(passed.graderVersion, '13')
   assert.equal(passed.verdict, 'passed', JSON.stringify(passed.checks) + ' ' + passed.bench?.check.detail)
   assert.equal(passed.scope, 'bounded')
   assert.equal(passed.depth, 16)
@@ -39,6 +55,18 @@ try {
   assert.equal(paused.checks.simulation.status, 'failed')
   assert.equal(paused.checks.formal.status, 'failed')
   const internalLed = blinker.replace(/\bled\b/g, 'led_i').replace('output logic led_i', 'output logic led')
+  const constantLed = internalLed.replace(
+    '    localparam',
+    `    logic led_i;
+    always_comb begin
+        led = 1'b0;
+        unique case (led_i)
+            1'b1: led = 1'b1;
+        endcase
+    end
+    localparam`,
+  )
+  expectZeroCellFailure(await led(constantLed))
   const lateBug = internalLed.replace(
     '    localparam',
     `    logic led_i;
@@ -112,6 +140,21 @@ try {
   assert.equal(custom.checks.formal.status, 'skipped')
   console.log('PASS custom testbench, no formal proof')
   await worker.probe(AbortSignal.timeout(30000))
+  const constantCount = `module popcount16(input logic [15:0] x, output logic [4:0] count);
+    logic [4:0] sum;
+    always_comb begin
+        sum = '0;
+        for (int i = 0; i < 16; i++) sum = sum + {4'b0, x[i]};
+        count = '0;
+        for (int j = 0; j < 5; j++) begin
+            unique case (sum[j])
+                1'b1: count[j] = 1'b1;
+            endcase
+        end
+    end
+endmodule
+`
+  expectZeroCellFailure(await worker.grade(svFence(constantCount), limit(), 'popcount16'))
   for (const [name, source] of Object.entries(fixtures)) {
     const g = await worker.grade(source, AbortSignal.timeout(300000))
     assert.equal(g.replyHash, digest(source))

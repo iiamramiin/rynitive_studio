@@ -163,7 +163,7 @@ The worker rejects the following hints before running tools. Synthesis may inter
 - **LED and custom designs** must omit `translate_off`, `translate_on`, `synthesis off` and `synthesis on` in comments. They must also omit `full_case` and `parallel_case` in comments or attributes.
 - **Custom designs** must also omit `unique`, `unique0` and `priority` before `case`, `casez`, `casex` or `if`. Write out the behavior for every input, including defaults. Ordinary explanatory comments are allowed.
 
-The worker removes comments before passing the design to the tools. The pinned evaluator has a known formal verification issue with zero-cell designs. Treat a passing formal result on such a design as unverified until the evaluator is updated.
+The worker removes comments before passing the design to the tools. For both built-in examples, RTLGym grader 13 checks the synthesized gates against the reference and allows undefined bits to take either value. The acceptance suite includes designs that pass RTL simulation but synthesize to zero cells. Both must fail formal comparison.
 
 ## Try the popcount16 workflow
 
