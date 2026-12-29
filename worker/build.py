@@ -10,7 +10,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 DEFAULT = HERE.parent.parent / "rtlgym"
-IMAGE = "rynitive-rtlgym:0.3.0-2"
+IMAGE = "rynitive-rtlgym:0.3.0-3"
+TOOLCHAINS = ("rynitive-rtlgym:0.3.0-2", "rynitive-rtlgym:0.3.0-1")
 PIN = "5f318d8"
 
 
@@ -57,7 +58,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", default=DEFAULT, type=Path)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--upgrade", action="store_true", help="Reuse the installed 0.3.0-1 toolchain offline")
+    parser.add_argument("--upgrade", action="store_true", help="Reuse a local 0.3.0-2 or 0.3.0-1 toolchain offline")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="rynitive-build-") as tmp:
         try:
@@ -78,14 +79,15 @@ def main():
             def installed(tag):
                 return subprocess.run([str(cli), "--host", endpoint, "image", "inspect", tag],
                                       stdout=subprocess.DEVNULL).returncode == 0
-            if not installed("rynitive-rtlgym:0.3.0-1"):
+            base = next((tag for tag in TOOLCHAINS if installed(tag)), None)
+            if not base:
                 if installed(IMAGE):
                     print("Using the existing project worker. Checking it before launch.")
                     return
                 raise SystemExit("No local toolchain available. Check Docker or run Setup-RTLgym.cmd.")
             recipe = Path(tmp) / "Dockerfile"
             original = recipe.read_text()
-            recipe.write_text("FROM rynitive-rtlgym:0.3.0-1\n" + original[original.index("WORKDIR /opt/worker"):])
+            recipe.write_text(f"FROM {base}\n" + original[original.index("WORKDIR /opt/worker"):])
             extra = ["--network=none", "--pull=false"]
         status = subprocess.run([str(cli), "--host", endpoint, "build", *extra, "--platform", "linux/amd64",
                                  "--tag", IMAGE, tmp])

@@ -12,6 +12,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import build
 from build import prepare, DEFAULT, HERE
 
 with tempfile.TemporaryDirectory() as temp:
@@ -48,6 +49,31 @@ def result(code, **changes):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_upgrade_reuses_either_local_toolchain_without_pulling(self):
+        for tag in ("rynitive-rtlgym:0.3.0-2", "rynitive-rtlgym:0.3.0-1"):
+            builds = []
+
+            def docker(cmd, **kwargs):
+                if "inspect" in cmd:
+                    return SimpleNamespace(returncode=int(cmd[-1] != tag))
+                self.assertIn("build", cmd)
+                self.assertIn("--network=none", cmd)
+                self.assertIn("--pull=false", cmd)
+                self.assertEqual(cmd[cmd.index("--tag") + 1], "rynitive-rtlgym:0.3.0-3")
+                folder = Path(cmd[-1])
+                recipe = (folder / "Dockerfile").read_text()
+                self.assertTrue(recipe.startswith("FROM " + tag + "\nWORKDIR /opt/worker"))
+                self.assertIn("COPY rtlgym/", recipe)
+                self.assertNotIn("apt-get", recipe)
+                builds.append(tag)
+                return SimpleNamespace(returncode=0)
+
+            with self.subTest(tag=tag), patch.object(sys, "argv", ["build.py", "--upgrade"]), \
+                    patch.object(build, "docker_cli", return_value=Path(sys.executable)), \
+                    patch.object(subprocess, "run", side_effect=docker):
+                build.main()
+                self.assertEqual(builds, [tag])
+
     def test_custom_static_rejections_explain_the_specific_problem(self):
         for problem, expected in (
             ('initial $display("hello");', r"\$display.*[Tt]estbench"),

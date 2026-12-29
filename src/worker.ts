@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { validateGrade, type Verifier } from './verification.ts'
 import type { Verification } from './domain.ts'
 
-export const image = 'rynitive-rtlgym:0.3.0-2'
+export const image = 'rynitive-rtlgym:0.3.0-3'
 export const maxWorkerBytes = 384 * 1024
 const windows = process.platform === 'win32'
 export function desktopPaths(env: NodeJS.ProcessEnv) {
@@ -29,7 +29,7 @@ export class WorkerIssue extends Error {
 const unavailable = () =>
   new WorkerIssue(
     'unavailable',
-    'RTLGym unavailable. Start Docker Desktop in Linux mode and run Setup-RTLgym.cmd for worker 0.3.0-2. Resume to retry.',
+    'RTLGym unavailable. Start Docker Desktop in Linux mode and run Setup-RTLgym.cmd for worker 0.3.0-3. Resume to retry.',
   )
 const invalid = () =>
   new WorkerIssue(
