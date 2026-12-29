@@ -143,6 +143,7 @@ export class Workspace {
       const content = action.kind === 'edit' ? action.content : suggestion?.content
       if (content === undefined || (origin && (!content.trim() || /\[.*removed\]/i.test(content))))
         throw new ProjectError('Choose a complete source proposal without redactions.')
+      if (original.version && original.content === content && origin) return { doc: original }
       if (original.version && original.content === content)
         throw new ProjectError('This file already matches the proposed text.')
       review.original = original

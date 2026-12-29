@@ -100,6 +100,7 @@ function App() {
       <ProjectFiles
         project={p}
         run={r}
+        generated={s.generated}
         blocked={!!s.active}
         initial={workspace.initial}
         close={() => showFiles(undefined)}
@@ -426,9 +427,9 @@ function App() {
           </button>
         </div>
       )}
-      {(error || s.notice) && (
+      {(error || s.notice || s.generated?.notice) && (
         <div role="alert" className="alert">
-          {error || s.notice}
+          {error || s.notice || s.generated?.notice}
           {error && (
             <button aria-label="Dismiss" onClick={() => alert('')}>
               <X />

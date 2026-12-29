@@ -213,6 +213,7 @@ export type Session = {
   connecting: boolean
 }
 export type Snapshot = {
+  generated?: { project: string; revision: string; files: string[]; notice: string }
   projects: Project[]
   runs: Array<Pick<Run, 'id' | 'project' | 'started' | 'mode' | 'status'>>
   current?: Run

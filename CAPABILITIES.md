@@ -17,7 +17,8 @@ These results cover the current source changes. They do not certify an existing 
 | Spelling suggestions | 🟡 Partial | A simulated Electron menu tested replacement and missing suggestions. The installed Windows dictionary still needs a native check. |
 | Demo and agent coordination | ✅ Checked | Scripted roles passed replies in dependency order. Demo grades are simulated. |
 | Graph, timeline and reports | ✅ Checked | Chrome exercised route selection, the Inspector, the event log, saved reports and project isolation. |
-| [Project files](README.md#project-files-and-terminal) | ✅ Checked | The editor and Explorer opened sources. Tests exercised review, rejection, approval and creation of both files from a paired proposal. |
+| [Project files](README.md#project-files-and-terminal) | ✅ Checked | The editor and Explorer opened sources. Chrome covered manual copy, rejection, approval and opening the saved pair. |
+| [Automatic saves](README.md#automatic-saves) | ✅ Checked | Temporary projects covered early RTL and bench saves, corrections, existing files, manual edits, blocked exports and reports. Chrome exercised Explorer refresh with an unsaved draft. |
 | [Column editing](README.md#column-editing) | ✅ Checked | Chrome covered Alt+drag, reverse drag, aligned typing, rectangular replacement, paste, undo and redo. |
 | [Read-only PowerShell](README.md#read-only-powershell) | ✅ Checked | Windows PowerShell processed saved project data through the restricted command path. Tests covered stale reviews and rejected commands. |
 | [Interactive PowerShell](README.md#interactive-powershell) | 🟡 Partial | Chrome exercised input, resizing, tab switching and closing with a simulated desktop shell. The packaged session still needs a native check. |
@@ -47,7 +48,7 @@ The worker uses a reviewed subset of RTLGym. [Setup and acceptance checks](READM
 | Grader version | ✅ Checked | The Python bridge returned the evaluator version on all three tasks. Tests covered display, reports, final events and the “not recorded” fallback for older journals. |
 | Evidence integrity | ✅ Checked | Inline HDL, signal names in diagnostics and original source hashes survived validation and reload. Tests also covered credential filtering. |
 | Diagnostic length | ✅ Checked | The bridge retained a 2,000-character compile error. Seven long diagnostics fit the receiver limits. |
-| Corrections | ✅ Checked | Injected grades exercised latch failures, retry limits and Reviewer disagreement. Tests routed weak testbenches to the Tester and candidate compilation errors after a passing reference to the Implementer. |
+| Corrections | ✅ Checked | Tests exercised ten corrections, rejected eleven and forwarded early requests for verification to the Tester without spending a correction. Injected grades routed weak benches to the Tester and design errors to the Implementer. |
 | LED simulation source | 🟡 Partial | The pinned RTLGym compiler helper selected the converted file in a test with simulated subprocesses. Confirm the `unique if` design with real tools in Docker. |
 | Static diagnostics | ✅ Checked | Tests confirmed that diagnostics identify `$display`, macro definitions and uses, and extra modules by name. |
 | LED blinker | 🟡 Partial | A software model exercised the three-test suite's random stimulus. It caught an inversion at clock 4,000 and checked 4,096 consecutive clocks without reset. The Docker simulation and 16-step proof remain pending. |

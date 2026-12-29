@@ -27,6 +27,7 @@ function snapshot(): Snapshot {
   const current = db.runs.find((r) => r.id === selected)
   return {
     projects: db.projects,
+    generated: db.generated.update?.project === selectedProject ? db.generated.update : undefined,
     runs: db.runs.map(({ id, project, mode, started, status }) => ({ id, project, mode, started, status })),
     current,
     session: auth.state,
@@ -64,6 +65,9 @@ function consent(verification = false, check?: 'start' | 'resume') {
           : verification
             ? 'RTLGym runs locally in Docker. Public diagnostics and proposed RTL are included in subsequent Codex handoffs.\n\n'
             : '') +
+      (check
+        ? ''
+        : 'Studio saves generated sources and report.md to this project folder. Manually edited files are preserved.\n\n') +
       `Confirm your selected account is Plus and credit use for apps is OFF in ChatGPT Settings → Usage. ${appName} cannot inspect this setting. Cancel if uncertain.\n\nTask text, imported source and public replies go to OpenAI. Each turn can consume allowance. There is no API key, credit purchase or provider fallback.`,
     buttons: ['Cancel', 'Check usage settings', 'I verified credits are off — continue'],
     defaultId: 0,
@@ -290,7 +294,13 @@ function installSpellingMenu(win: BrowserWindow) {
 function boot() {
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, respond) => respond(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
-  db = new Store(path.join(base, 'records'))
+  const protectedDirs = [
+    path.join(base, 'records'),
+    path.join(base, 'threads'),
+    path.dirname(__dirname),
+    ...(app.isPackaged ? [path.dirname(process.execPath)] : []),
+  ]
+  db = new Store(path.join(base, 'records'), protectedDirs)
   if (!db.projects.length) {
     const folder = path.join(base, 'Counter lab')
     fs.mkdirSync(folder, { recursive: true })
@@ -310,12 +320,7 @@ function boot() {
         defaultId: 0,
         cancelId: 0,
       }) === 1,
-    [
-      path.join(base, 'records'),
-      path.join(base, 'threads'),
-      path.dirname(__dirname),
-      ...(app.isPackaged ? [path.dirname(process.execPath)] : []),
-    ],
+    protectedDirs,
   )
   auth = new Auth(
     path.join(base, 'session.enc'),

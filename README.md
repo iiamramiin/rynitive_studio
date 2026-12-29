@@ -38,11 +38,28 @@ Choosing an example displays its fixed brief and keeps your own task text. Choos
 
 The older 0.4.0 package can read the project list and uses the project default for every agent. It may skip newer runs with individual model settings. Open those runs in the updated app.
 
-**Agent names and jobs**. Renaming a slot keeps its workflow job. Put the RTL designer in **Implementer**, the design inspector in **Reviewer**, and the verification engineer in **Tester**. Use **Add specialist** for a documentation writer and select the Tester as a prerequisite to include the latest checks. The Manager closes the run.
+Renaming an agent keeps its workflow job. Put the RTL designer in **Implementer**, the design inspector in **Reviewer**, and the verification engineer in **Tester**. Use **Add specialist** for a documentation writer and select the Tester as a prerequisite to include the latest checks. The Manager closes the run.
 
 The Reviewer inspects the design before testing. A PASS lets testing begin. A REVISE for an implementation problem should identify the specific fault with `RTL defect:`. Studio forwards premature requests for missing testbenches or results to the Tester with a **review-note**. This leaves the correction budget intact and makes no claim about verification.
 
 ## Project files and terminal
+
+### Automatic saves
+
+Run a workflow in the folder you chose for its project. **Project files → Explorer** refreshes as each source and testbench arrives. You can open drafts while the workflow runs. A saved draft can still fail verification.
+
+| Task | Generated files in the project folder |
+| --- | --- |
+| Custom RTLGym | `project_top.sv`, `tb_project_top.sv` and `report.md` |
+| LED Blinker | `led_blinker.sv`, `tb_led_blinker.sv` and `report.md` |
+| Popcount16 | `popcount16.sv` and `report.md` |
+| Text review | Recognized source blocks and `report.md` |
+
+Studio updates its own files after corrections. If a file already existed or you changed it, Studio preserves it and tries a second name such as `project_top.generated.sv`. If both files are protected, Studio shows a notice and retains the reply in the timeline. When there are two versions of a module, compile only the one you intend to use. An unsaved editor draft stays open during refresh.
+
+The project report includes the current status, design review, available grade, documentation from report specialists and final Manager summary. A failure can leave a partial report. **Report** on the timeline opens the separate private execution history. No older runs are exported on startup. To recover an older design, select its Implementer reply and choose **Review source**.
+
+### Editing and reviewing files
 
 1. Select your project tab, then **Project files** beside the account indicator. **Explorer** lists supported sources and folders. Select a file or choose **New source** and enter a project-relative name such as `rtl/counter.sv` in an existing folder.
 2. Edit Verilog, SystemVerilog, VHDL, Python or another supported text file. **Ctrl+F** searches and **Ctrl+S** opens **Review save**. **Reload** asks before discarding a draft. Unsaved drafts live in memory.
@@ -87,7 +104,7 @@ The editor accepts UTF-8 up to 512 KiB with consistent LF or CRLF endings. It pr
 2. Under **Project & task → Example Projects**, select **LED Blinker** and click **Save workflow**. The fixed brief starts with the specification alone. Studio preserves your task text and local files.
 3. For **Live** or **Pilot**, complete [worker setup](#set-up-real-rtlgym-checks) once for this worker version. Choose **Live > Run live** to have Codex create both files. Review the [plan requirements](#plus-only-live-use) and confirm the native prompt only if they are met. **Pilot** uses scripted files and the real worker. **Demo** simulates both.
 4. The Manager plans, the Implementer proposes `led_blinker.sv`, the Reviewer checks it and the Tester writes `tb_led_blinker.sv`. The worker checks both before the Manager summarizes. **Grade** shows both source hashes, grader version, independent tests and formal result. A failing design goes back to the Implementer. A weak test goes back to the Tester. The shared retry limit applies.
-5. Open **Project files → Run proposals**. Select a file and check its target. If Studio asks for a path, choose **Preview change** after entering it. Review the comparison, choose **Approve change** and confirm **Save file**. Repeat for the second file.
+5. Open **Project files → Explorer**. Select `led_blinker.sv`, `tb_led_blinker.sv` or `report.md`. **Run proposals** still lets you review the verified pair and choose a different target. A proposal that already matches disk opens directly.
 
 The simulation default is four enabled edges per toggle. The independent cocotb tests exercise reset, pause, resume and exact timing. The random test ends with 4,096 consecutive clocks without reset. Yosys compares 16 steps at `HALF_PERIOD=4` with reset active on the first step. This bound leaves longer traces and other parameter values outside the proof. The agent testbench must also pass the reference and catch a broken version that ignores enable.
 
@@ -184,7 +201,7 @@ Before launch, dashed lines show prerequisites. During a run, arrows show app ha
 
 - Click a timestamp, arrow, event or agent. Each route groups repeated events and displays its latest timestamp and count. Selecting an older message in the log displays its timestamp on the map. The inspector provides exact UTC times, inputs and available thread, turn and result references. The log displays local time. Streaming text is provisional and excluded from durable history until a public item or reply is accepted.
 - **Timeline** shows milestones and messages. **Event log** includes lifecycle details. **Report** regenerates the selected Markdown file and reveals it in Explorer. The run picker reopens historical configuration snapshots. Choose **New workflow** for current project settings.
-- The manager plans first and summarizes last. A stable topological order serializes ready roles. Every specialist needs a path from the manager. Implementation must precede review, which precedes testing. Invalid dependencies are rejected. A REVISE response sends the correction back to the implementer and replays the ordered suffix from that step, unless RTLGym already passed the same proposal. A correction can repeat custom specialists in that suffix.
+- The manager plans first and summarizes last. A stable topological order serializes ready roles. Every specialist needs a path from the manager. Implementation must precede review, which precedes testing. Invalid dependencies are rejected. A design correction repeats the Implementer and subsequent roles, including any specialists in that sequence. Requests for pending verification go to the Tester. Review comments cannot overrule a passing grade for the same proposal.
 - **Configure → Correction retries** allows 0–10 corrections after the initial attempt. The default stays at 1. The Reviewer and RTLGym share this budget. Transport errors never trigger automatic retries. Older 0.4.0 builds read at most three corrections from the project list.
 - Each turn has a 1–120 minute deadline, default 30. Setup RPCs have a separate 30-second deadline. **Cancel** requests interruption when a turn ID is known and stops the workflow. Paused and approval states require deliberate action. A finished, cancelled or failed run is terminal. Launching another run starts a new history and new threads.
 
@@ -196,6 +213,7 @@ The Windows data root is `%APPDATA%\Rynitive Studio`. Protect this directory wit
 | --- | --- |
 | session.enc | Identity binding, host ID, registration and rotating OAuth credentials encrypted by Electron safeStorage on Windows. No plaintext fallback. |
 | records/projects.json | Project definitions, paths, prompts and any imported text. |
+| records/generated.json | File ownership and content hashes for automatic saves. The project folder needs no tracking files. |
 | records/*.jsonl | One durable run per file. Each line commits public event and controller state together. |
 | records/*.md | Regenerated report for each run, including failed and cancelled attempts. |
 | threads/ | Dedicated per-project Codex homes, empty working directories and Codex-managed local thread history used for resume. |

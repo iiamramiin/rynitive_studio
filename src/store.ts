@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { atomic, clean, redact } from './safety.ts'
 import { gradeSummary } from './verification.ts'
+import { GeneratedFiles } from './generated.ts'
 import {
   type Entry,
   type Project,
@@ -110,8 +111,13 @@ export class Store {
   projects: Project[] = []
   runs: Run[] = []
   warning = ''
-  constructor(readonly dir: string) {
+  readonly generated: GeneratedFiles
+  constructor(
+    readonly dir: string,
+    protectedDirs: string[] = [dir],
+  ) {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+    this.generated = new GeneratedFiles(path.join(dir, 'generated.json'), protectedDirs)
     const f = path.join(dir, 'projects.json')
     if (fs.existsSync(f)) {
       const saved: SavedProject[] = JSON.parse(fs.readFileSync(f, 'utf8'))
@@ -229,6 +235,8 @@ export class Store {
     Object.assign(r, state)
     if (!events.length) this.runs.unshift(r)
     events.push(event)
+    const project = this.projects.find((p) => p.id === r.project)
+    if (project) this.generated.publish(project, r, event)
     this.report(r)
   }
 }

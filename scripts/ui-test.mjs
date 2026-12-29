@@ -241,9 +241,16 @@ try {
   assert.equal(await page.locator('.inspector pre').innerText(), msg.text)
   const report = fs.readFileSync(path.join(tmp, 'Rynitive Studio', 'records', run.id + '.md'), 'utf8')
   const lab = path.join(tmp, 'Rynitive Studio', 'Counter lab')
-  const counter = path.join(lab, 'counter.sv')
+  assert.equal(
+    fs.readFileSync(path.join(lab, 'counter.sv'), 'utf8'),
+    run.events.find((e) => e.agent === 'implementer' && e.type === 'reply').text,
+  )
+  assert.match(fs.readFileSync(path.join(lab, 'report.md'), 'utf8'), /completed/)
+  // Exercise manual review and approval for a distinct copy of the saved proposal.
+  const counter = path.join(lab, 'review-copy.sv')
   await page.locator('.entry.reply').filter({ hasText: 'Implementer' }).click()
   await button('Review source').click()
+  await page.getByLabel('Project-relative file').fill('review-copy.sv')
   await button('Preview change').click()
   await button('Reject').click()
   await button('Preview change').click()
@@ -271,7 +278,7 @@ try {
   await editor.waitFor()
   assert(fs.readFileSync(counter, 'utf8').includes('locally edited'))
   await button('Close source').click()
-  await button('counter.sv').click()
+  await button('review-copy.sv').click()
   await editor.press('Control+f')
   await page.getByLabel('Find in source').fill('posedge')
   await button('Next').click()
@@ -705,6 +712,7 @@ try {
   assert.equal(await examples.inputValue(), '')
   assert.equal(await taskField.inputValue(), ownTask)
   await examples.selectOption('led_blinker')
+  await page.getByLabel('Start Demo or Pilot with a pause bug').check()
   await button('Save workflow').click()
   await button('Save workflow').waitFor({ state: 'hidden' })
   assert.match(await page.locator('.inspector').innerText(), /Create a SystemVerilog LED blinker/)
@@ -718,6 +726,21 @@ try {
   assert.equal(await button('Check Live recovery').count(), 0)
   await button('Demo').click()
   await button('Run demo').click()
+  await button('Project files').click()
+  await button('led_blinker.sv').click({ timeout: 14000 })
+  await editor.waitFor()
+  const draft = '// my edit\n' + (await editor.inputValue())
+  await editor.fill(draft)
+  await button('tb_led_blinker.sv').waitFor({ timeout: 14000 })
+  await button('report.md').waitFor()
+  await page.waitForFunction(
+    async () => (await window.desk.call({ op: 'load' })).snapshot.current.status === 'completed',
+    null,
+    { timeout: 20000 },
+  )
+  assert.equal(await editor.inputValue(), draft)
+  page.once('dialog', (d) => d.accept())
+  await button('Agents').click()
   await page.locator('.entry.completed').waitFor({ timeout: 16000 })
   await page.locator('.grade-link').click()
   assert.match(await page.locator('.evidence').innerText(), /Tester testbench/i)
@@ -733,16 +756,20 @@ try {
       .click()
     assert.equal(await page.getByLabel('Project-relative file').inputValue(), file)
     await button('Preview change').click()
-    confirmNext = true
-    await button('Approve change').click()
+    await page.getByText('Already saved', { exact: true }).waitFor()
     await button(file).waitFor()
     await editor.waitFor()
   }
   const ledRun = (await state()).current
-  const measured = ledRun.events.find((e) => e.grade).grade
+  assert.equal(ledRun.round, 1)
+  const measured = ledRun.events.findLast((e) => e.grade).grade
   const ledDir = (await state()).projects.find((p) => p.id === ledRun.project).folder
   assert.equal(fs.readFileSync(path.join(ledDir, 'led_blinker.sv'), 'utf8'), measured.code)
   assert.equal(fs.readFileSync(path.join(ledDir, 'tb_led_blinker.sv'), 'utf8'), measured.bench.code)
+  assert.match(fs.readFileSync(path.join(ledDir, 'report.md'), 'utf8'), /PASSED/)
+  console.log(
+    'PASS · automatic project files, Explorer refresh, correction, preserved draft and project report',
+  )
   assert.equal(ledDir, fs.realpathSync.native(blinkerFolder))
   assert.equal((await state()).projects.filter((p) => p.config.name === 'Blinker Lab').length, 1)
   console.log('PASS New project, shared folder, settings, demo grade, RTL and testbench proposals')

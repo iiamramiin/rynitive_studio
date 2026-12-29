@@ -29,7 +29,7 @@ import {
   type Review,
   type DocumentState,
 } from '../src/project'
-import type { Project, Run } from '../src/domain'
+import type { Project, Run, Snapshot } from '../src/domain'
 import { SourceEditor, Diff } from './source-editor'
 import '../vendor/@xterm/xterm/css/xterm.css'
 import './workspace.css'
@@ -39,12 +39,14 @@ const blank = (file: string): DocumentState => ({ file, version: null, content: 
 export function ProjectFiles({
   project,
   run,
+  generated,
   initial,
   close,
   blocked,
 }: {
   project: Project
   run?: Run
+  generated?: Snapshot['generated']
   initial?: Proposal
   close: () => void
   blocked: boolean
@@ -152,7 +154,13 @@ export function ProjectFiles({
         edit(work.doc.content)
         choose(undefined)
         path(undefined)
-        note(action.kind === 'accept' ? 'Saved and verified' : 'Local only')
+        note(
+          action.kind === 'accept'
+            ? 'Saved and verified'
+            : action.kind === 'propose'
+              ? 'Already saved'
+              : 'Local only',
+        )
       }
       if (work.review) show(work.review)
       if (work.cancelled) note('Cancelled · no changes')
@@ -178,6 +186,44 @@ export function ProjectFiles({
       if (initial?.command) void request({ kind: 'suggestion', origin: initial.origin })
     })
   }, [])
+  // Refresh in the background without interrupting an edit, review or terminal.
+  const refreshed = useRef(generated?.revision)
+  useEffect(() => {
+    if (!generated || generated.project !== project.id || refreshed.current === generated.revision || busy)
+      return
+    const { revision, files: changed } = generated
+    let stale = false
+    async function refresh() {
+      const listing = await window.desk.call({
+        op: 'workspace',
+        project: project.id,
+        action: { kind: 'list', dir },
+      })
+      if (stale) return
+      if (listing.work?.listing) update(listing.work.listing)
+      if (listing.error) warn(listing.error)
+      if (doc && !dirty && !proposal && !review && changed.includes(doc.file)) {
+        const result = await window.desk.call({
+          op: 'workspace',
+          project: project.id,
+          action: { kind: 'read', file: doc.file },
+        })
+        if (stale) return
+        if (result.work?.doc && result.work.doc.version !== doc.version) {
+          open(result.work.doc)
+          edit(result.work.doc.content)
+          note('Updated by workflow')
+        }
+      }
+      refreshed.current = revision
+    }
+    void refresh().catch(() => {
+      if (!stale) warn('Could not refresh the project. Use Refresh files.')
+    })
+    return () => {
+      stale = true
+    }
+  }, [generated?.revision, project.id, dir, busy, doc, dirty, proposal, review])
   function save() {
     if (doc && dirty && !freeze && !blocked)
       void request({ kind: 'edit', file: doc.file, version: doc.version, content: value })
@@ -244,10 +290,11 @@ export function ProjectFiles({
           Terminal
         </button>
       </div>
-      {(error || blocked) && (
+      {(error || generated?.notice || blocked) && (
         <div className="file-warning" role="alert">
           {error ||
-            'A workflow is active. You can browse files. Finish the run before saving or executing commands.'}
+            generated?.notice ||
+            'Generated files update automatically. Your open drafts are preserved. Finish the run before saving or executing commands.'}
           {error && (
             <button aria-label="Dismiss workspace error" onClick={() => warn('')}>
               <X />

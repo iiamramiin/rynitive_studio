@@ -321,7 +321,10 @@ export function Settings({
                     />
                   </label>
                 </div>
-                <small>Choose an agent on the left to set its own Live model.</small>
+                <small>
+                  Choose an agent on the left to set its own Live model. Studio automatically saves generated
+                  files and report.md in this folder. Manual edits are preserved.
+                </small>
                 <div className="checks">
                   <label>
                     <input
